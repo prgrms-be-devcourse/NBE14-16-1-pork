@@ -21,6 +21,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
@@ -53,7 +55,7 @@ class AdminProductControllerTest {
 	@DisplayName("GET /api/v1/admin/products - 삭제된 상품을 포함한 목록을 삭제 여부·생성 시각과 함께 반환한다")
 	void getProducts() throws Exception {
 		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 26, 13, 30, 0);
-		given(productService.getAdminProducts()).willReturn(List.of(
+		given(productService.getAdminProducts(null)).willReturn(List.of(
 			new AdminProductResponse(1, "Columbia Nariño", 5000, "콜롬비아 원두", null, false, createdAt, createdAt),
 			new AdminProductResponse(2, "Brazil Serra", 6000, null, null, true, createdAt, createdAt)
 		));
@@ -70,6 +72,32 @@ class AdminProductControllerTest {
 			.andExpect(jsonPath("$.content[1].isDeleted").value(true))
 			.andExpect(jsonPath("$.content[0].createdAt").exists())
 			.andExpect(jsonPath("$.content[0].updatedAt").exists());
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	@DisplayName("GET /api/v1/admin/products?isDeleted= - 삭제 여부 필터를 서비스에 전달한다")
+	void getProductsFilteredByIsDeleted(boolean isDeleted) throws Exception {
+		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 26, 13, 30, 0);
+		given(productService.getAdminProducts(isDeleted)).willReturn(List.of(
+			new AdminProductResponse(1, "Columbia Nariño", 5000, null, null, isDeleted, createdAt, createdAt)
+		));
+
+		mockMvc.perform(get(URL).param("isDeleted", String.valueOf(isDeleted)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.length()").value(1))
+			.andExpect(jsonPath("$.content[0].isDeleted").value(isDeleted));
+		then(productService).should().getAdminProducts(isDeleted);
+	}
+
+	@Test
+	@DisplayName("isDeleted가 true/false가 아니면 400과 40001을 반환하고 서비스를 호출하지 않는다")
+	void getProductsInvalidIsDeleted() throws Exception {
+		mockMvc.perform(get(URL).param("isDeleted", "abc"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+		then(productService).should(never()).getAdminProducts(any());
 	}
 
 	@Test

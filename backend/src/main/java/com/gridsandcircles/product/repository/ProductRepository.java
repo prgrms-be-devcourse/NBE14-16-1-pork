@@ -16,5 +16,7 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
 
 	List<Product> findAllByOrderByIdAsc();
 
+	List<Product> findAllByIsDeletedOrderByIdAsc(boolean isDeleted);
+
 	Optional<Product> findByIdAndIsDeletedFalse(Integer id);
 }
