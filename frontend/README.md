@@ -72,7 +72,7 @@ shadcn/ui의 시맨틱 색상(`bg-primary`, `text-muted-foreground` 등)도 [`gl
 ## 린트와 포맷 자동 실행
 
 - **커밋할 때**: pre-commit 훅이 스테이징된 frontend 파일에 `eslint --fix`와 `prettier --write`를 실행합니다.
-- **커밋 메시지**: commit-msg 훅이 commitlint로 `[Jira 티켓]type: 제목` 규칙을 검사합니다. Jira가 준비되기 전까지 티켓은 생략할 수 있습니다.
+- **커밋 메시지**: commit-msg 훅이 commitlint로 `[Jira 티켓]type: 제목` 규칙을 검사합니다. 티켓이 없으면 커밋이 거부됩니다.
 - **에디터**: 사용하는 에디터의 ESLint, Prettier 연동을 켜면 `frontend`의 설정 파일을 그대로 읽습니다.
 - **PR**: `frontend/**`가 바뀐 PR에서 GitHub Actions가 포맷 검사, 린트, 타입 검사, 빌드를 실행합니다.
 
