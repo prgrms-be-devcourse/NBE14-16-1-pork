@@ -28,21 +28,29 @@ export class APIError extends Error {
 	}
 }
 
+function isAbortError(error: unknown) {
+	return error instanceof DOMException && error.name === 'AbortError';
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 	const headers = new Headers(init?.headers);
 	if (typeof init?.body === 'string' && !headers.has('Content-Type')) {
 		headers.set('Content-Type', 'application/json');
 	}
 
-	const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers }).catch(() => {
-		throw new APIError({
-			code: null,
-			status: null,
-			message: '서버에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
-		});
-	});
+	const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers }).catch(
+		(error: unknown) => {
+			if (isAbortError(error)) throw error;
+			throw new APIError({
+				code: null,
+				status: null,
+				message: '서버에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+			});
+		}
+	);
 
-	const body: APIResponse<T> = await response.json().catch(() => {
+	const body: APIResponse<T> = await response.json().catch((error: unknown) => {
+		if (isAbortError(error)) throw error;
 		throw new APIError({
 			code: null,
 			status: response.status,
