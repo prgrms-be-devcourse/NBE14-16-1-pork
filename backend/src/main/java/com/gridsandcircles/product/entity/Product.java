@@ -91,20 +91,21 @@ public class Product extends BaseTimeEntity {
 	private static void validate(String name, int price, String description, String imageUrl) {
 		validateName(name);
 		validatePrice(price);
-		validateMaxLength(description, MAX_DESCRIPTION_LENGTH);
-		validateMaxLength(imageUrl, MAX_IMAGE_URL_LENGTH);
+		validateMaxLength(description, MAX_DESCRIPTION_LENGTH, "상품 설명은");
+		validateMaxLength(imageUrl, MAX_IMAGE_URL_LENGTH, "이미지 URL은");
 	}
 
 	private static void validateName(String name) {
 		if (name == null || name.isBlank()) {
-			throw new BusinessException(ErrorCode.INVALID_REQUEST);
+			throw new BusinessException(ErrorCode.INVALID_REQUEST, "상품명을 입력해 주세요.");
 		}
-		validateMaxLength(name, MAX_NAME_LENGTH);
+		validateMaxLength(name, MAX_NAME_LENGTH, "상품명은");
 	}
 
-	private static void validateMaxLength(String value, int maxLength) {
+	private static void validateMaxLength(String value, int maxLength, String subject) {
 		if (value != null && value.length() > maxLength) {
-			throw new BusinessException(ErrorCode.INVALID_REQUEST);
+			throw new BusinessException(ErrorCode.INVALID_REQUEST,
+				subject + " " + maxLength + "자 이하로 입력해 주세요.");
 		}
 	}
 

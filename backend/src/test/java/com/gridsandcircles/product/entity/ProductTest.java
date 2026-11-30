@@ -51,6 +51,7 @@ class ProductTest {
 	void createWithBlankName(String name) {
 		assertThatThrownBy(() -> Product.builder().name(name).price(5000).build())
 			.isInstanceOf(BusinessException.class)
+			.hasMessage("상품명을 입력해 주세요.")
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 	}
@@ -63,6 +64,7 @@ class ProductTest {
 		assertThat(Product.builder().name(maxName).price(5000).build().getName()).isEqualTo(maxName);
 		assertThatThrownBy(() -> Product.builder().name(maxName + "a").price(5000).build())
 			.isInstanceOf(BusinessException.class)
+			.hasMessage("상품명은 100자 이하로 입력해 주세요.")
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 	}
@@ -74,6 +76,7 @@ class ProductTest {
 
 		assertThatThrownBy(() -> Product.builder().name("원두").price(5000).description(description).build())
 			.isInstanceOf(BusinessException.class)
+			.hasMessage("상품 설명은 1000자 이하로 입력해 주세요.")
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 	}
@@ -85,6 +88,7 @@ class ProductTest {
 
 		assertThatThrownBy(() -> Product.builder().name("원두").price(5000).imageUrl(imageUrl).build())
 			.isInstanceOf(BusinessException.class)
+			.hasMessage("이미지 URL은 500자 이하로 입력해 주세요.")
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 	}
@@ -96,6 +100,7 @@ class ProductTest {
 
 		assertThatThrownBy(() -> product.update(" ", 6000, null, null))
 			.isInstanceOf(BusinessException.class)
+			.hasMessage("상품명을 입력해 주세요.")
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 		assertThat(product.getName()).isEqualTo("Columbia Nariño");
