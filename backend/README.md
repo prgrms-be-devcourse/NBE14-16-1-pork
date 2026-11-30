@@ -26,7 +26,7 @@
 ## ⚙️ 주요 설정
 
 - **시간대**: JVM, Jackson, Hibernate 모두 `Asia/Seoul`로 고정 (서버 OS 시간대와 무관)
-- **CORS**: `/api/**`에 대해 `application.yml`의 `cors.allowed-origins` 주소만 허용 (기본값: React 개발 서버 `localhost:3000`, `localhost:5173`)
+- **CORS**: 모든 경로(`/**`)에 대해 `application.yml`의 `cors.allowed-origins` 주소만 허용 (기본값: React 개발 서버 `localhost:3000`, `localhost:5173`)
 
 ## 🚀 실행 방법
 
