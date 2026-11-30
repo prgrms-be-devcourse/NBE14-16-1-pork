@@ -11,6 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.gridsandcircles.global.config.JpaAuditingConfig;
 import com.gridsandcircles.shipment.entity.Shipment;
@@ -87,5 +89,34 @@ class ShipmentRepositoryTest {
 			shipmentRepository.findAllByCutoffDate(cutoffDate.plusDays(1));
 
 		assertThat(shipments).isEmpty();
+	}
+
+	@Test
+	@DisplayName("동일한 배송 그룹은 중복 저장할 수 없다")
+	void saveDuplicateShipment() {
+		LocalDate cutoffDate = LocalDate.of(2026, 11, 30);
+
+		saveShipment("customer@example.com", cutoffDate);
+
+		assertThatThrownBy(() ->
+			saveShipment("customer@example.com", cutoffDate))
+			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@DisplayName("동일 고객이라도 배송지가 다르면 별도로 저장할 수 있다")
+	void saveDifferentAddress() {
+		LocalDate cutoffDate = LocalDate.of(2026, 11, 30);
+
+		Shipment first = saveShipment("customer@example.com", cutoffDate);
+
+		Shipment second = shipmentRepository.saveAndFlush(Shipment.builder()
+			.email("customer@example.com")
+			.address("서울특별시 서초구")
+			.postcode("06133")
+			.cutoffDate(cutoffDate)
+			.build());
+
+		assertThat(second.getId()).isNotEqualTo(first.getId());
 	}
 }
