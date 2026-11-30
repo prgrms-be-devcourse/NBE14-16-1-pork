@@ -119,4 +119,68 @@ class ShipmentRepositoryTest {
 
 		assertThat(second.getId()).isNotEqualTo(first.getId());
 	}
+
+	@Test
+	@DisplayName("이메일, 마감일, 주소, 우편번호가 모두 일치하는 배송을 조회한다")
+	void findByShipmentGroup() {
+		LocalDate cutoffDate = LocalDate.of(2026, 11, 30);
+
+		Shipment saved = saveShipment(
+			"customer@example.com", cutoffDate);
+
+		entityManager.clear();
+
+		assertThat(shipmentRepository
+			.findByEmailAndCutoffDateAndAddressAndPostcode(
+				"customer@example.com",
+				cutoffDate,
+				"서울특별시 강남구",
+				"06133"))
+			.isPresent()
+			.get()
+			.extracting(Shipment::getId)
+			.isEqualTo(saved.getId());
+	}
+
+	@Test
+	@DisplayName("배송 그룹의 조건이 하나라도 다르면 기존 배송을 조회하지 않는다")
+	void findByDifferentShipmentGroup() {
+		LocalDate cutoffDate = LocalDate.of(2026, 11, 30);
+
+		saveShipment("customer@example.com", cutoffDate);
+
+		entityManager.clear();
+
+		assertThat(shipmentRepository
+			.findByEmailAndCutoffDateAndAddressAndPostcode(
+				"other@example.com",
+				cutoffDate,
+				"서울특별시 강남구",
+				"06133"))
+			.isEmpty();
+
+		assertThat(shipmentRepository
+			.findByEmailAndCutoffDateAndAddressAndPostcode(
+				"customer@example.com",
+				cutoffDate.plusDays(1),
+				"서울특별시 강남구",
+				"06133"))
+			.isEmpty();
+
+		assertThat(shipmentRepository
+			.findByEmailAndCutoffDateAndAddressAndPostcode(
+				"customer@example.com",
+				cutoffDate,
+				"서울특별시 서초구",
+				"06133"))
+			.isEmpty();
+
+		assertThat(shipmentRepository
+			.findByEmailAndCutoffDateAndAddressAndPostcode(
+				"customer@example.com",
+				cutoffDate,
+				"서울특별시 강남구",
+				"06500"))
+			.isEmpty();
+	}
 }
