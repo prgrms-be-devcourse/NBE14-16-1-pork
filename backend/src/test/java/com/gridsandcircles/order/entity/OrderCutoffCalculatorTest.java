@@ -1,4 +1,4 @@
-package com.gridsandcircles.shipment.service;
+package com.gridsandcircles.order.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,7 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-class ShipmentCutoffCalculatorTest {
+class OrderCutoffCalculatorTest {
 
 	@ParameterizedTest
 	@CsvSource({
@@ -23,7 +23,7 @@ class ShipmentCutoffCalculatorTest {
 	})
 	@DisplayName("오후 2시를 기준으로 주문 집계 마감일을 계산한다")
 	void calculateCutoffDate(String orderedAt, String expected) {
-		LocalDate result = ShipmentCutoffCalculator.calculateCutoffDate(
+		LocalDate result = OrderCutoffCalculator.calculateCutoffDate(
 			LocalDateTime.parse(orderedAt));
 
 		assertThat(result).isEqualTo(LocalDate.parse(expected));
@@ -38,7 +38,7 @@ class ShipmentCutoffCalculatorTest {
 	})
 	@DisplayName("주문 집계 마감 시각의 도래 여부를 확인한다")
 	void isCutoffReached(String cutoffDate, String now, boolean expected) {
-		boolean result = ShipmentCutoffCalculator.isCutoffReached(
+		boolean result = OrderCutoffCalculator.isCutoffReached(
 			LocalDate.parse(cutoffDate),
 			LocalDateTime.parse(now));
 

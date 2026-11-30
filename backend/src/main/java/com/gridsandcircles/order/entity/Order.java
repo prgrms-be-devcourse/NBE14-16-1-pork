@@ -16,7 +16,6 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.shipment.entity.Shipment;
-import com.gridsandcircles.shipment.service.ShipmentCutoffCalculator;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -112,7 +111,7 @@ public class Order extends BaseTimeEntity {
 			throw new BusinessException(ErrorCode.INVALID_REQUEST);
 		}
 
-		if (cutoffDate == null || !ShipmentCutoffCalculator.isCutoffReached(cutoffDate, now)) {
+		if (cutoffDate == null || !OrderCutoffCalculator.isCutoffReached(cutoffDate, now)) {
 			throw new BusinessException(
 				ErrorCode.INVALID_ORDER_STATUS, "아직 주문 집계 마감 시간이 지나지 않았습니다.");
 		}
@@ -172,6 +171,6 @@ public class Order extends BaseTimeEntity {
 
 	@PrePersist
 	private void assignCutoffDate() {
-		this.cutoffDate = ShipmentCutoffCalculator.calculateCutoffDate(getCreatedAt());
+		this.cutoffDate = OrderCutoffCalculator.calculateCutoffDate(getCreatedAt());
 	}
 }

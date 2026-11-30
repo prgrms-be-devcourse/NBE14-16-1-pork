@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.entity.Order;
+import com.gridsandcircles.order.entity.OrderCutoffCalculator;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.shipment.entity.Shipment;
@@ -71,7 +72,7 @@ public class ShipmentMergeService {
 				"집계 마감일과 현재 시각이 필요합니다.");
 		}
 
-		if (!ShipmentCutoffCalculator.isCutoffReached(cutoffDate, now)) {
+		if (!OrderCutoffCalculator.isCutoffReached(cutoffDate, now)) {
 			throw new BusinessException(ErrorCode.INVALID_REQUEST,
 				"아직 주문 집계 마감 시간이 되지 않았습니다.");
 		}

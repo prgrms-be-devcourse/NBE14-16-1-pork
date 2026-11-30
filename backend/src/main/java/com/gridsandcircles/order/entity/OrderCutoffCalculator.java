@@ -1,15 +1,15 @@
-package com.gridsandcircles.shipment.service;
+package com.gridsandcircles.order.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Objects;
 
-public final class ShipmentCutoffCalculator {
+public final class OrderCutoffCalculator {
 
 	private static final LocalTime CUTOFF_TIME = LocalTime.of(14, 0);
 
-	private ShipmentCutoffCalculator() {
+	private OrderCutoffCalculator() {
 	}
 
 	/**
