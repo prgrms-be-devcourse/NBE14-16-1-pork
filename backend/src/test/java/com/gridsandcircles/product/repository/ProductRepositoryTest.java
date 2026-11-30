@@ -54,6 +54,22 @@ class ProductRepositoryTest {
 	}
 
 	@Test
+	@DisplayName("관리자용 목록은 삭제된 상품을 포함해 id 오름차순으로 반환한다")
+	void findAllByOrderByIdAsc() {
+		Product first = saveProduct("Columbia Nariño");
+		Product deleted = saveProduct("Brazil Serra");
+		Product third = saveProduct("Ethiopia Sidamo");
+		deleted.delete();
+		productRepository.flush();
+
+		List<Product> products = productRepository.findAllByOrderByIdAsc();
+
+		assertThat(products).extracting(Product::getId)
+			.containsExactly(first.getId(), deleted.getId(), third.getId());
+		assertThat(products).extracting(Product::isDeleted).containsExactly(false, true, false);
+	}
+
+	@Test
 	@DisplayName("삭제된 상품은 고객용 단건 조회에서 조회되지 않는다")
 	void findByIdAndIsDeletedFalse() {
 		Product active = saveProduct("Columbia Nariño");
