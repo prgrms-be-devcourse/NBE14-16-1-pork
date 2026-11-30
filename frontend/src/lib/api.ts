@@ -38,7 +38,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 		headers.set('Content-Type', 'application/json');
 	}
 
-	const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers }).catch(
+	const response = await fetch(`${API_BASE_URL}/api/v1${path}`, { ...init, headers }).catch(
 		(error: unknown) => {
 			if (isAbortError(error)) throw error;
 			throw new APIError({
