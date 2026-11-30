@@ -1,0 +1,125 @@
+package com.gridsandcircles.product.controller;
+
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.gridsandcircles.global.exception.BusinessException;
+import com.gridsandcircles.global.exception.ErrorCode;
+import com.gridsandcircles.product.dto.ProductCreateRequest;
+import com.gridsandcircles.product.dto.ProductResponse;
+import com.gridsandcircles.product.service.ProductService;
+
+@WebMvcTest(AdminProductController.class)
+@ActiveProfiles("test")
+class AdminProductControllerTest {
+
+	private static final String URL = "/api/v1/admin/products";
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private ProductService productService;
+
+	@Test
+	@DisplayName("POST /api/v1/admin/products - 상품을 등록하면 201과 생성된 상품을 반환한다")
+	void createProduct() throws Exception {
+		given(productService.createProduct(any(ProductCreateRequest.class)))
+			.willReturn(new ProductResponse(5, "Kenya AA", 8000, "케냐 원두", "https://example.com/5.png"));
+
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"name": "Kenya AA", "price": 8000, "description": "케냐 원두",
+					 "imageUrl": "https://example.com/5.png"}
+					"""))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content.productId").value(5))
+			.andExpect(jsonPath("$.content.name").value("Kenya AA"))
+			.andExpect(jsonPath("$.content.price").value(8000))
+			.andExpect(jsonPath("$.content.description").value("케냐 원두"))
+			.andExpect(jsonPath("$.content.imageUrl").value("https://example.com/5.png"));
+	}
+
+	@Test
+	@DisplayName("가격이 없으면 400과 40001을 반환하고 서비스를 호출하지 않는다")
+	void createProductWithoutPrice() throws Exception {
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Kenya AA\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001))
+			.andExpect(jsonPath("$.message").value("price: 상품 가격을 입력해 주세요."))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+		then(productService).should(never()).createProduct(any());
+	}
+
+	@Test
+	@DisplayName("가격이 0 이하이면 400과 40004를 반환한다")
+	void createProductInvalidPrice() throws Exception {
+		given(productService.createProduct(any(ProductCreateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.INVALID_PRICE));
+
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Kenya AA\", \"price\": 0}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40004))
+			.andExpect(jsonPath("$.message").value("상품 가격은 0보다 커야 합니다."));
+	}
+
+	@Test
+	@DisplayName("상품명이 비어 있으면 400과 40001을 반환한다")
+	void createProductBlankName() throws Exception {
+		given(productService.createProduct(any(ProductCreateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.INVALID_REQUEST, "상품명을 입력해 주세요."));
+
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \" \", \"price\": 8000}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001))
+			.andExpect(jsonPath("$.message").value("상품명을 입력해 주세요."));
+	}
+
+	@Test
+	@DisplayName("요청 본문이 올바른 JSON이 아니면 400과 40001을 반환한다")
+	void createProductMalformedJson() throws Exception {
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Kenya AA\", \"price\": \"abc\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+		then(productService).should(never()).createProduct(any());
+	}
+
+	@Test
+	@DisplayName("허용된 프런트엔드 주소에서 관리자 상품 API로의 CORS 요청을 허용한다")
+	void corsAllowedOrigin() throws Exception {
+		mockMvc.perform(options(URL)
+				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
+	}
+}
