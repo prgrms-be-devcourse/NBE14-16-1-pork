@@ -1,0 +1,96 @@
+package com.gridsandcircles.order.controller;
+
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDateTime;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.gridsandcircles.global.exception.BusinessException;
+import com.gridsandcircles.global.exception.ErrorCode;
+import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.entity.OrderStatus;
+import com.gridsandcircles.order.service.OrderService;
+
+@WebMvcTest(OrderController.class)
+@ActiveProfiles("test")
+class OrderControllerTest {
+
+	private static final String VALID_BODY = """
+		{"email":"customer@example.com","address":"서울시 강남구 테헤란로 1","postcode":"06236",
+		 "items":[{"productId":1,"quantity":2}]}
+		""";
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private OrderService orderService;
+
+	private ResultActions postOrder(String body) throws Exception {
+		return mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	@Test
+	@DisplayName("POST /api/v1/orders - 주문을 생성하면 201과 주문 정보를 반환한다")
+	void create() throws Exception {
+		given(orderService.create(any())).willReturn(new OrderCreateResponse(
+			101, "customer@example.com", 10000, OrderStatus.PENDING, null, null, LocalDateTime.of(2026, 11, 30, 13, 0)));
+
+		postOrder(VALID_BODY)
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content.orderId").value(101))
+			.andExpect(jsonPath("$.content.email").value("customer@example.com"))
+			.andExpect(jsonPath("$.content.totalPrice").value(10000))
+			.andExpect(jsonPath("$.content.status").value("PENDING"))
+			.andExpect(jsonPath("$.content.shipmentId").value(nullValue()))
+			.andExpect(jsonPath("$.content.cutoffDate").value(nullValue()))
+			.andExpect(jsonPath("$.content.createdAt").exists());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\"}",
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[null]}",
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"quantity\":1}]}",
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1}]}",
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1,\"quantity\":1.5}]}"
+	})
+	@DisplayName("POST /api/v1/orders - 상품 목록이나 상품 ID·수량이 없거나 수량이 소수면 400과 40001을 반환한다")
+	void createWithMissingItems(String body) throws Exception {
+		postOrder(body)
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+
+		verify(orderService, never()).create(any());
+	}
+
+	@Test
+	@DisplayName("POST /api/v1/orders - 서비스의 검증 오류는 해당 에러 코드로 반환한다")
+	void createWithBusinessError() throws Exception {
+		given(orderService.create(any())).willThrow(new BusinessException(ErrorCode.INVALID_EMAIL));
+
+		postOrder(VALID_BODY)
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40002));
+	}
+}
