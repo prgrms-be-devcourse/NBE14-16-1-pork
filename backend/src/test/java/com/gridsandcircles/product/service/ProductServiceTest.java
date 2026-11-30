@@ -121,4 +121,39 @@ class ProductServiceTest {
 			.isEqualTo(ErrorCode.INVALID_PRICE);
 		then(productRepository).should(never()).save(any(Product.class));
 	}
+
+	@Test
+	@DisplayName("상품을 삭제하면 삭제 상태로 바뀐다")
+	void deleteProduct() {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		given(productRepository.findById(1)).willReturn(Optional.of(product));
+
+		productService.deleteProduct(1);
+
+		assertThat(product.isDeleted()).isTrue();
+	}
+
+	@Test
+	@DisplayName("없는 상품을 삭제하면 PRODUCT_NOT_FOUND 예외가 발생한다")
+	void deleteProductNotFound() {
+		given(productRepository.findById(999)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> productService.deleteProduct(999))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("이미 삭제된 상품을 삭제하면 PRODUCT_NOT_FOUND 예외가 발생한다")
+	void deleteProductAlreadyDeleted() {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		product.delete();
+		given(productRepository.findById(1)).willReturn(Optional.of(product));
+
+		assertThatThrownBy(() -> productService.deleteProduct(1))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+	}
 }

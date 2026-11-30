@@ -4,7 +4,9 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -119,6 +121,39 @@ class AdminProductControllerTest {
 		mockMvc.perform(options(URL)
 				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
+	}
+
+	@Test
+	@DisplayName("DELETE /api/v1/admin/products/{productId} - 상품을 삭제하면 200과 빈 content를 반환한다")
+	void deleteProduct() throws Exception {
+		mockMvc.perform(delete(URL + "/1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+		then(productService).should().deleteProduct(1);
+	}
+
+	@Test
+	@DisplayName("DELETE /api/v1/admin/products/{productId} - 없거나 이미 삭제된 상품이면 404와 40401을 반환한다")
+	void deleteProductNotFound() throws Exception {
+		willThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND)).given(productService).deleteProduct(999);
+
+		mockMvc.perform(delete(URL + "/999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40401))
+			.andExpect(jsonPath("$.message").value("상품을 찾을 수 없습니다."))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+	}
+
+	@Test
+	@DisplayName("허용된 프런트엔드 주소에서 상품 삭제 CORS 요청을 허용한다")
+	void corsAllowedOriginForDelete() throws Exception {
+		mockMvc.perform(options(URL + "/1")
+				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE"))
 			.andExpect(status().isOk())
 			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
 	}
