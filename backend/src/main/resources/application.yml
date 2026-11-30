@@ -26,6 +26,8 @@ spring:
 
   jackson:
     time-zone: Asia/Seoul
+    deserialization:
+      accept-float-as-int: false
 
 server:
   port: 8080
