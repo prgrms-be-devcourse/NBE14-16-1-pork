@@ -37,18 +37,20 @@ class ProductRepositoryTest {
 	}
 
 	@Test
-	@DisplayName("고객용 목록은 삭제된 상품을 제외하고, 전체 목록은 포함한다")
-	void findAllByIsDeletedFalse() {
-		Product active = saveProduct("Columbia Nariño");
+	@DisplayName("고객용 목록은 삭제된 상품을 제외하고 id 오름차순으로 반환하며, 전체 목록은 삭제된 상품도 포함한다")
+	void findAllByIsDeletedFalseOrderByIdAsc() {
+		Product first = saveProduct("Columbia Nariño");
 		Product deleted = saveProduct("Brazil Serra");
+		Product third = saveProduct("Ethiopia Sidamo");
 		deleted.delete();
 		productRepository.flush();
 
-		List<Product> customerProducts = productRepository.findAllByIsDeletedFalse();
+		List<Product> customerProducts = productRepository.findAllByIsDeletedFalseOrderByIdAsc();
 		List<Product> allProducts = productRepository.findAll();
 
-		assertThat(customerProducts).extracting(Product::getId).containsExactly(active.getId());
-		assertThat(allProducts).extracting(Product::getId).containsExactlyInAnyOrder(active.getId(), deleted.getId());
+		assertThat(customerProducts).extracting(Product::getId).containsExactly(first.getId(), third.getId());
+		assertThat(allProducts).extracting(Product::getId)
+			.containsExactlyInAnyOrder(first.getId(), deleted.getId(), third.getId());
 	}
 
 	@Test

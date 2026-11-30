@@ -12,7 +12,7 @@ import com.gridsandcircles.product.entity.Product;
  */
 public interface ProductRepository extends JpaRepository<Product, Integer> {
 
-	List<Product> findAllByIsDeletedFalse();
+	List<Product> findAllByIsDeletedFalseOrderByIdAsc();
 
 	Optional<Product> findByIdAndIsDeletedFalse(Integer id);
 }
