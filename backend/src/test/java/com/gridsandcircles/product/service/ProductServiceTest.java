@@ -2,7 +2,10 @@ package com.gridsandcircles.product.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
+import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
@@ -87,5 +91,34 @@ class ProductServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("상품을 등록하고 생성된 상품을 응답 DTO로 반환한다")
+	void createProduct() {
+		ProductCreateRequest request = new ProductCreateRequest(
+			"Ethiopia Sidamo", 7000, "에티오피아 원두", "https://example.com/4.png");
+		given(productRepository.save(any(Product.class))).willAnswer(invocation -> {
+			Product saved = invocation.getArgument(0);
+			ReflectionTestUtils.setField(saved, "id", 4);
+			return saved;
+		});
+
+		ProductResponse response = productService.createProduct(request);
+
+		assertThat(response).isEqualTo(
+			new ProductResponse(4, "Ethiopia Sidamo", 7000, "에티오피아 원두", "https://example.com/4.png"));
+	}
+
+	@Test
+	@DisplayName("가격이 0 이하이면 INVALID_PRICE 예외가 발생하고 저장하지 않는다")
+	void createProductInvalidPrice() {
+		ProductCreateRequest request = new ProductCreateRequest("Ethiopia Sidamo", 0, null, null);
+
+		assertThatThrownBy(() -> productService.createProduct(request))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_PRICE);
+		then(productRepository).should(never()).save(any(Product.class));
 	}
 }
