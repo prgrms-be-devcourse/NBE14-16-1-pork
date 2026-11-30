@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.gridsandcircles.shipment.dto.ShipmentListResponse;
 import com.gridsandcircles.shipment.entity.Shipment;
 
 public interface ShipmentRepository extends JpaRepository<Shipment, Integer> {
@@ -18,18 +19,20 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Integer> {
 		String email, LocalDate cutoffDate, String address, String postcode);
 
 	@Query("""
-		SELECT s.id AS shipmentId,
-			s.email AS email,
-			s.address AS address,
-			s.postcode AS postcode,
-			s.cutoffDate AS cutoffDate,
-			COUNT(o.id) AS orderCount
+		SELECT new com.gridsandcircles.shipment.dto.ShipmentListResponse(
+			s.id,
+			s.email,
+			s.address,
+			s.postcode,
+			s.cutoffDate,
+			COUNT(o.id)
+		)
 		FROM Shipment s
-		LEFT JOIN Order o ON o.shipment = s
+		LEFT JOIN com.gridsandcircles.order.entity.Order o ON o.shipment = s
 		WHERE (:cutoffDate IS NULL OR s.cutoffDate = :cutoffDate)
 		GROUP BY s.id, s.email, s.address, s.postcode, s.cutoffDate
-		ORDER BY s.cutoffDate DESC, s.id DESC
+		ORDER BY s.cutoffDate DESC, s.id ASC
 		""")
-	List<ShipmentListProjection> findShipmentList(
+	List<ShipmentListResponse> findShipmentList(
 		@Param("cutoffDate") LocalDate cutoffDate);
 }
