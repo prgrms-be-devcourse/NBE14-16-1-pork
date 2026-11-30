@@ -16,9 +16,9 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ShipmentService {
 
-private final ShipmentRepository shipmentRepository;
+	private final ShipmentRepository shipmentRepository;
 
-public List<ShipmentListResponse> getShipments(LocalDate cutoffDate) {
-return shipmentRepository.findShipmentList(cutoffDate);
-}
+	public List<ShipmentListResponse> getShipments(LocalDate cutoffDate) {
+		return shipmentRepository.findShipmentList(cutoffDate);
+	}
 }

@@ -24,15 +24,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AdminShipmentController {
 
-private final ShipmentService shipmentService;
+	private final ShipmentService shipmentService;
 
-@Operation(summary = "배송 목록 조회", description = "마감일 조건으로 배송 목록과 연결된 주문 개수를 조회한다.")
-@GetMapping
-public ResponseEntity<ApiResponse<List<ShipmentListResponse>>> getShipments(
-@RequestParam(name = "cutoffDate", required = false)
-@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate cutoffDate
-) {
-return ResponseEntity.ok(
-ApiResponse.ok(shipmentService.getShipments(cutoffDate)));
-}
+	@Operation(summary = "배송 목록 조회", description = "마감일 조건으로 배송 목록과 연결된 주문 개수를 조회한다.")
+	@GetMapping
+	public ResponseEntity<ApiResponse<List<ShipmentListResponse>>> getShipments(
+		@RequestParam(name = "cutoffDate", required = false)
+		@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate cutoffDate
+	) {
+		return ResponseEntity.ok(
+			ApiResponse.ok(shipmentService.getShipments(cutoffDate)));
+	}
 }
