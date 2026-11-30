@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -19,6 +20,7 @@ import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderItem;
 import com.gridsandcircles.order.entity.OrderStatus;
@@ -39,6 +41,9 @@ class OrderServiceTest {
 
 	@Autowired
 	private ProductRepository productRepository;
+
+	@Autowired
+	private TestEntityManager entityManager;
 
 	private Product saveProduct(int price) {
 		return productRepository.save(Product.builder().name("Columbia Nariño").price(price).build());
@@ -118,5 +123,45 @@ class OrderServiceTest {
 			ErrorCode.INVALID_EMAIL);
 		assertError(request(new Item(product.getId(), 0)), ErrorCode.INVALID_QUANTITY);
 		assertError(request(), ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("주문 상세는 주문 당시 단가와 상품명, 배송지를 함께 반환한다")
+	void getOrder() {
+		Product columbia = saveProduct(5000);
+		Product brazil = productRepository.save(Product.builder().name("Brazil Serra").price(7000).build());
+		Integer orderId = orderService.create(
+			request(new Item(columbia.getId(), 2), new Item(brazil.getId(), 1))).orderId();
+		columbia.update(columbia.getName(), 9000, null, null);
+		entityManager.flush();
+		entityManager.clear();
+
+		OrderResponse response = orderService.getOrder(orderId);
+
+		assertThat(response.orderId()).isEqualTo(orderId);
+		assertThat(response.email()).isEqualTo("customer@example.com");
+		assertThat(response.address()).isEqualTo("서울시 강남구 테헤란로 1");
+		assertThat(response.postcode()).isEqualTo("06236");
+		assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+		assertThat(response.totalPrice()).isEqualTo(17000);
+		assertThat(response.shipmentId()).isNull();
+		assertThat(response.cutoffDate()).isNull();
+		assertThat(response.createdAt()).isNotNull();
+		assertThat(response.updatedAt()).isNotNull();
+		assertThat(response.items())
+			.extracting(OrderResponse.Item::productId, OrderResponse.Item::productName,
+				OrderResponse.Item::quantity, OrderResponse.Item::unitPrice)
+			.containsExactlyInAnyOrder(
+				tuple(columbia.getId(), "Columbia Nariño", 2, 5000),
+				tuple(brazil.getId(), "Brazil Serra", 1, 7000));
+	}
+
+	@Test
+	@DisplayName("없는 주문이면 ORDER_NOT_FOUND")
+	void getOrderNotFound() {
+		assertThatThrownBy(() -> orderService.getOrder(999))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.ORDER_NOT_FOUND);
 	}
 }

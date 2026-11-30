@@ -9,6 +9,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
 import com.gridsandcircles.order.repository.OrderRepository;
@@ -31,6 +32,13 @@ public class OrderService {
 			.toList();
 		Order order = Order.create(request.email(), request.address(), request.postcode(), orderLines);
 		return OrderCreateResponse.from(orderRepository.save(order));
+	}
+
+	@Transactional(readOnly = true)
+	public OrderResponse getOrder(Integer orderId) {
+		Order order = orderRepository.findById(orderId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+		return OrderResponse.from(order);
 	}
 
 	private Product findProduct(Integer productId) {

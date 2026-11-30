@@ -5,11 +5,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.service.OrderService;
 
@@ -92,5 +95,49 @@ class OrderControllerTest {
 		postOrder(VALID_BODY)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40002));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders/{orderId} - 주문 상세와 주문 상품 목록을 반환한다")
+	void getOrder() throws Exception {
+		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 30, 13, 0);
+		given(orderService.getOrder(101)).willReturn(new OrderResponse(
+			101, "customer@example.com", "서울시 강남구 테헤란로 1", "06236", OrderStatus.PENDING, 10000, null, null,
+			List.of(new OrderResponse.Item(1, "Columbia Nariño", 2, 5000)), createdAt, createdAt));
+
+		mockMvc.perform(get("/api/v1/orders/101"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.orderId").value(101))
+			.andExpect(jsonPath("$.content.address").value("서울시 강남구 테헤란로 1"))
+			.andExpect(jsonPath("$.content.postcode").value("06236"))
+			.andExpect(jsonPath("$.content.status").value("PENDING"))
+			.andExpect(jsonPath("$.content.totalPrice").value(10000))
+			.andExpect(jsonPath("$.content.shipmentId").value(nullValue()))
+			.andExpect(jsonPath("$.content.cutoffDate").value(nullValue()))
+			.andExpect(jsonPath("$.content.items[0].productId").value(1))
+			.andExpect(jsonPath("$.content.items[0].productName").value("Columbia Nariño"))
+			.andExpect(jsonPath("$.content.items[0].quantity").value(2))
+			.andExpect(jsonPath("$.content.items[0].unitPrice").value(5000))
+			.andExpect(jsonPath("$.content.createdAt").exists())
+			.andExpect(jsonPath("$.content.updatedAt").exists());
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders/{orderId} - 없는 주문이면 404와 40402를 반환한다")
+	void getOrderNotFound() throws Exception {
+		given(orderService.getOrder(999)).willThrow(new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+
+		mockMvc.perform(get("/api/v1/orders/999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40402));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders/{orderId} - 주문 ID가 숫자가 아니면 400과 40001을 반환한다")
+	void getOrderWithInvalidId() throws Exception {
+		mockMvc.perform(get("/api/v1/orders/abc"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
 	}
 }

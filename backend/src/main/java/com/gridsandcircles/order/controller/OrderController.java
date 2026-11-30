@@ -2,6 +2,8 @@ package com.gridsandcircles.order.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.gridsandcircles.global.response.ApiResponse;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.service.OrderService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,5 +32,11 @@ public class OrderController {
 	@PostMapping
 	public ResponseEntity<ApiResponse<OrderCreateResponse>> create(@Valid @RequestBody OrderCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(orderService.create(request)));
+	}
+
+	@Operation(summary = "주문 상세 조회", description = "주문 당시 단가 기준으로 주문 상세를 조회한다. 없는 주문이면 40402.")
+	@GetMapping("/{orderId}")
+	public ResponseEntity<ApiResponse<OrderResponse>> getOrder(@PathVariable Integer orderId) {
+		return ResponseEntity.ok(ApiResponse.ok(orderService.getOrder(orderId)));
 	}
 }
