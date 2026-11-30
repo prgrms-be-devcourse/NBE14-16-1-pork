@@ -41,4 +41,15 @@ public class ProductService {
 		Product product = productRepository.save(request.toEntity());
 		return ProductResponse.from(product);
 	}
+
+	/**
+	 * 소프트 삭제. 삭제된 상품도 조회해야 엔티티가 "이미 삭제됨"을 판단하므로 findById를 쓴다.
+	 * 없는 상품과 이미 삭제된 상품 모두 PRODUCT_NOT_FOUND(40401).
+	 */
+	@Transactional
+	public void deleteProduct(Integer productId) {
+		Product product = productRepository.findById(productId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+		product.delete();
+	}
 }
