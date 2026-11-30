@@ -22,6 +22,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
+import com.gridsandcircles.product.dto.ProductUpdateRequest;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
 
@@ -155,5 +156,60 @@ class ProductServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("상품을 수정하면 전체 값이 바뀌고 수정된 상품을 반환한다")
+	void updateProduct() {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		given(productRepository.findById(1)).willReturn(Optional.of(product));
+		ProductUpdateRequest request = new ProductUpdateRequest("Columbia Huila", 5500, null, null);
+
+		ProductResponse response = productService.updateProduct(1, request);
+
+		assertThat(response).isEqualTo(new ProductResponse(1, "Columbia Huila", 5500, null, null));
+		assertThat(product.getName()).isEqualTo("Columbia Huila");
+		assertThat(product.getDescription()).isNull();
+	}
+
+	@Test
+	@DisplayName("없는 상품을 수정하면 PRODUCT_NOT_FOUND 예외가 발생한다")
+	void updateProductNotFound() {
+		given(productRepository.findById(999)).willReturn(Optional.empty());
+		ProductUpdateRequest request = new ProductUpdateRequest("Columbia Huila", 5500, null, null);
+
+		assertThatThrownBy(() -> productService.updateProduct(999, request))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("삭제된 상품을 수정하면 PRODUCT_DELETED 예외가 발생한다")
+	void updateDeletedProduct() {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		product.delete();
+		given(productRepository.findById(1)).willReturn(Optional.of(product));
+		ProductUpdateRequest request = new ProductUpdateRequest("Columbia Huila", 5500, null, null);
+
+		assertThatThrownBy(() -> productService.updateProduct(1, request))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.PRODUCT_DELETED);
+	}
+
+	@Test
+	@DisplayName("가격을 0 이하로 수정하면 INVALID_PRICE 예외가 발생하고 값이 바뀌지 않는다")
+	void updateProductInvalidPrice() {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		given(productRepository.findById(1)).willReturn(Optional.of(product));
+		ProductUpdateRequest request = new ProductUpdateRequest("Columbia Huila", 0, null, null);
+
+		assertThatThrownBy(() -> productService.updateProduct(1, request))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_PRICE);
+		assertThat(product.getName()).isEqualTo("Columbia Nariño");
+		assertThat(product.getPrice()).isEqualTo(5000);
 	}
 }

@@ -2,6 +2,7 @@ package com.gridsandcircles.product.controller;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,6 +29,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
+import com.gridsandcircles.product.dto.ProductUpdateRequest;
 import com.gridsandcircles.product.service.ProductService;
 
 @WebMvcTest(AdminProductController.class)
@@ -154,6 +157,86 @@ class AdminProductControllerTest {
 		mockMvc.perform(options(URL + "/1")
 				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
+	}
+
+	@Test
+	@DisplayName("PUT /api/v1/admin/products/{productId} - 상품을 수정하면 200과 수정된 상품을 반환한다")
+	void updateProduct() throws Exception {
+		given(productService.updateProduct(eq(1), any(ProductUpdateRequest.class)))
+			.willReturn(new ProductResponse(1, "Columbia Huila", 5500, "콜롬비아 원두", null));
+
+		mockMvc.perform(put(URL + "/1")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Columbia Huila\", \"price\": 5500, \"description\": \"콜롬비아 원두\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content.productId").value(1))
+			.andExpect(jsonPath("$.content.name").value("Columbia Huila"))
+			.andExpect(jsonPath("$.content.price").value(5500))
+			.andExpect(jsonPath("$.content.imageUrl").value(nullValue()));
+	}
+
+	@Test
+	@DisplayName("상품 수정 시 가격이 없으면 400과 40001을 반환하고 서비스를 호출하지 않는다")
+	void updateProductWithoutPrice() throws Exception {
+		mockMvc.perform(put(URL + "/1")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Columbia Huila\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001))
+			.andExpect(jsonPath("$.message").value("price: 상품 가격을 입력해 주세요."));
+		then(productService).should(never()).updateProduct(any(), any());
+	}
+
+	@Test
+	@DisplayName("없는 상품을 수정하면 404와 40401을 반환한다")
+	void updateProductNotFound() throws Exception {
+		given(productService.updateProduct(eq(999), any(ProductUpdateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+
+		mockMvc.perform(put(URL + "/999")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Columbia Huila\", \"price\": 5500}"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40401));
+	}
+
+	@Test
+	@DisplayName("삭제된 상품을 수정하면 409와 40901을 반환한다")
+	void updateDeletedProduct() throws Exception {
+		given(productService.updateProduct(eq(1), any(ProductUpdateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.PRODUCT_DELETED));
+
+		mockMvc.perform(put(URL + "/1")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Columbia Huila\", \"price\": 5500}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40901))
+			.andExpect(jsonPath("$.message").value("삭제된 상품입니다."));
+	}
+
+	@Test
+	@DisplayName("상품 수정 시 가격이 0 이하이면 400과 40004를 반환한다")
+	void updateProductInvalidPrice() throws Exception {
+		given(productService.updateProduct(eq(1), any(ProductUpdateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.INVALID_PRICE));
+
+		mockMvc.perform(put(URL + "/1")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Columbia Huila\", \"price\": 0}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40004));
+	}
+
+	@Test
+	@DisplayName("허용된 프런트엔드 주소에서 상품 수정 CORS 요청을 허용한다")
+	void corsAllowedOriginForPut() throws Exception {
+		mockMvc.perform(options(URL + "/1")
+				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PUT"))
 			.andExpect(status().isOk())
 			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
 	}
