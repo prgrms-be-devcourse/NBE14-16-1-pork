@@ -35,14 +35,14 @@ class ProductControllerTest {
 	private ProductService productService;
 
 	@Test
-	@DisplayName("GET /products - 상품 목록을 공통 응답 형식으로 반환한다")
+	@DisplayName("GET /api/v1/products - 상품 목록을 공통 응답 형식으로 반환한다")
 	void getProducts() throws Exception {
 		given(productService.getProducts()).willReturn(List.of(
 			new ProductResponse(1, "Columbia Nariño", 5000, "콜롬비아 원두", "https://example.com/1.png"),
 			new ProductResponse(2, "Brazil Serra", 6000, null, null)
 		));
 
-		mockMvc.perform(get("/products"))
+		mockMvc.perform(get("/api/v1/products"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.code").value(200))
 			.andExpect(jsonPath("$.message").value(nullValue()))
@@ -57,12 +57,12 @@ class ProductControllerTest {
 	}
 
 	@Test
-	@DisplayName("GET /products/{productId} - 상품 상세를 반환한다")
+	@DisplayName("GET /api/v1/products/{productId} - 상품 상세를 반환한다")
 	void getProduct() throws Exception {
 		given(productService.getProduct(1))
 			.willReturn(new ProductResponse(1, "Columbia Nariño", 5000, "콜롬비아 원두", null));
 
-		mockMvc.perform(get("/products/1"))
+		mockMvc.perform(get("/api/v1/products/1"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.code").value(200))
 			.andExpect(jsonPath("$.message").value(nullValue()))
@@ -71,11 +71,11 @@ class ProductControllerTest {
 	}
 
 	@Test
-	@DisplayName("GET /products/{productId} - 없거나 삭제된 상품이면 404와 40401을 반환한다")
+	@DisplayName("GET /api/v1/products/{productId} - 없거나 삭제된 상품이면 404와 40401을 반환한다")
 	void getProductNotFound() throws Exception {
 		given(productService.getProduct(999)).willThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
-		mockMvc.perform(get("/products/999"))
+		mockMvc.perform(get("/api/v1/products/999"))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value(40401))
 			.andExpect(jsonPath("$.message").value("상품을 찾을 수 없습니다."))
@@ -83,9 +83,9 @@ class ProductControllerTest {
 	}
 
 	@Test
-	@DisplayName("허용된 프런트엔드 주소에서 /products 로의 CORS 요청을 허용한다")
+	@DisplayName("허용된 프런트엔드 주소에서 /api/v1/products 로의 CORS 요청을 허용한다")
 	void corsAllowedOrigin() throws Exception {
-		mockMvc.perform(options("/products")
+		mockMvc.perform(options("/api/v1/products")
 				.header(HttpHeaders.ORIGIN, "http://localhost:3000")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
 			.andExpect(status().isOk())
@@ -95,7 +95,7 @@ class ProductControllerTest {
 	@Test
 	@DisplayName("허용되지 않은 주소에서의 CORS 요청은 거부한다")
 	void corsDisallowedOrigin() throws Exception {
-		mockMvc.perform(options("/products")
+		mockMvc.perform(options("/api/v1/products")
 				.header(HttpHeaders.ORIGIN, "http://evil.example.com")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
 			.andExpect(status().isForbidden());
