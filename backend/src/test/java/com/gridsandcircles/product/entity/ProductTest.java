@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.gridsandcircles.global.exception.BusinessException;
@@ -41,6 +42,64 @@ class ProductTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_PRICE);
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {" ", "\t\n"})
+	@DisplayName("상품명이 비어 있으면 상품을 생성할 수 없다")
+	void createWithBlankName(String name) {
+		assertThatThrownBy(() -> Product.builder().name(name).price(5000).build())
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("상품명은 100자까지 허용하고, 101자 이상이면 상품을 생성할 수 없다")
+	void createWithTooLongName() {
+		String maxName = "a".repeat(Product.MAX_NAME_LENGTH);
+
+		assertThat(Product.builder().name(maxName).price(5000).build().getName()).isEqualTo(maxName);
+		assertThatThrownBy(() -> Product.builder().name(maxName + "a").price(5000).build())
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("설명이 1000자를 넘으면 상품을 생성할 수 없다")
+	void createWithTooLongDescription() {
+		String description = "a".repeat(Product.MAX_DESCRIPTION_LENGTH + 1);
+
+		assertThatThrownBy(() -> Product.builder().name("원두").price(5000).description(description).build())
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("이미지 URL이 500자를 넘으면 상품을 생성할 수 없다")
+	void createWithTooLongImageUrl() {
+		String imageUrl = "a".repeat(Product.MAX_IMAGE_URL_LENGTH + 1);
+
+		assertThatThrownBy(() -> Product.builder().name("원두").price(5000).imageUrl(imageUrl).build())
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("상품명이 비어 있으면 상품을 수정할 수 없고 기존 값이 유지된다")
+	void updateWithBlankName() {
+		Product product = createProduct();
+
+		assertThatThrownBy(() -> product.update(" ", 6000, null, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+		assertThat(product.getName()).isEqualTo("Columbia Nariño");
+		assertThat(product.getPrice()).isEqualTo(5000);
 	}
 
 	@Test
@@ -88,6 +147,18 @@ class ProductTest {
 		product.delete();
 
 		assertThat(product.isDeleted()).isTrue();
+	}
+
+	@Test
+	@DisplayName("이미 삭제된 상품은 다시 삭제할 수 없다")
+	void deleteDeletedProduct() {
+		Product product = createProduct();
+		product.delete();
+
+		assertThatThrownBy(product::delete)
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
 	}
 
 	@Test

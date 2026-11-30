@@ -24,21 +24,25 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Product extends BaseTimeEntity {
 
+	public static final int MAX_NAME_LENGTH = 100;
+	public static final int MAX_DESCRIPTION_LENGTH = 1000;
+	public static final int MAX_IMAGE_URL_LENGTH = 500;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "product_id")
 	private Integer id;
 
-	@Column(nullable = false, length = 100)
+	@Column(nullable = false, length = MAX_NAME_LENGTH)
 	private String name;
 
 	@Column(nullable = false)
 	private int price;
 
-	@Column(length = 1000)
+	@Column(length = MAX_DESCRIPTION_LENGTH)
 	private String description;
 
-	@Column(length = 500)
+	@Column(length = MAX_IMAGE_URL_LENGTH)
 	private String imageUrl;
 
 	@Column(name = "is_deleted", nullable = false)
@@ -46,7 +50,7 @@ public class Product extends BaseTimeEntity {
 
 	@Builder
 	private Product(String name, int price, String description, String imageUrl) {
-		validatePrice(price);
+		validate(name, price, description, imageUrl);
 		this.name = name;
 		this.price = price;
 		this.description = description;
@@ -56,14 +60,21 @@ public class Product extends BaseTimeEntity {
 
 	public void update(String name, int price, String description, String imageUrl) {
 		validateNotDeleted();
-		validatePrice(price);
+		validate(name, price, description, imageUrl);
 		this.name = name;
 		this.price = price;
 		this.description = description;
 		this.imageUrl = imageUrl;
 	}
 
+	/**
+	 * 상품을 소프트 삭제한다.
+	 * 이미 삭제된 상품은 없는 상품으로 취급한다. (상품 삭제 API 명세의 응답 코드가 40401뿐이므로)
+	 */
 	public void delete() {
+		if (isDeleted) {
+			throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
+		}
 		this.isDeleted = true;
 	}
 
@@ -74,6 +85,26 @@ public class Product extends BaseTimeEntity {
 	private void validateNotDeleted() {
 		if (isDeleted) {
 			throw new BusinessException(ErrorCode.PRODUCT_DELETED);
+		}
+	}
+
+	private static void validate(String name, int price, String description, String imageUrl) {
+		validateName(name);
+		validatePrice(price);
+		validateMaxLength(description, MAX_DESCRIPTION_LENGTH);
+		validateMaxLength(imageUrl, MAX_IMAGE_URL_LENGTH);
+	}
+
+	private static void validateName(String name) {
+		if (name == null || name.isBlank()) {
+			throw new BusinessException(ErrorCode.INVALID_REQUEST);
+		}
+		validateMaxLength(name, MAX_NAME_LENGTH);
+	}
+
+	private static void validateMaxLength(String value, int maxLength) {
+		if (value != null && value.length() > maxLength) {
+			throw new BusinessException(ErrorCode.INVALID_REQUEST);
 		}
 	}
 
