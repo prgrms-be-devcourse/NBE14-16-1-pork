@@ -9,6 +9,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
+import com.gridsandcircles.product.dto.ProductUpdateRequest;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
 
@@ -39,6 +40,17 @@ public class ProductService {
 	@Transactional
 	public ProductResponse createProduct(ProductCreateRequest request) {
 		Product product = productRepository.save(request.toEntity());
+		return ProductResponse.from(product);
+	}
+
+	/**
+	 * 삭제된 상품이면 40401이 아니라 PRODUCT_DELETED(40901)가 나가야 하므로 findById로 조회한다.
+	 */
+	@Transactional
+	public ProductResponse updateProduct(Integer productId, ProductUpdateRequest request) {
+		Product product = productRepository.findById(productId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+		product.update(request.name(), request.price(), request.description(), request.imageUrl());
 		return ProductResponse.from(product);
 	}
 

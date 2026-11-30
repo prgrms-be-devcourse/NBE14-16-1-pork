@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.gridsandcircles.global.response.ApiResponse;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
+import com.gridsandcircles.product.dto.ProductUpdateRequest;
 import com.gridsandcircles.product.service.ProductService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +36,15 @@ public class AdminProductController {
 	) {
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.body(ApiResponse.ok(productService.createProduct(request)));
+	}
+
+	@Operation(summary = "상품 수정", description = "상품 정보를 전체 교체한다. 삭제된 상품이면 40901을 반환한다.")
+	@PutMapping("/{productId}")
+	public ResponseEntity<ApiResponse<ProductResponse>> updateProduct(
+		@PathVariable Integer productId,
+		@Valid @RequestBody ProductUpdateRequest request
+	) {
+		return ResponseEntity.ok(ApiResponse.ok(productService.updateProduct(productId, request)));
 	}
 
 	@Operation(summary = "상품 삭제", description = "상품을 소프트 삭제한다. 없거나 이미 삭제된 상품이면 40401을 반환한다.")
