@@ -1,5 +1,7 @@
 package com.gridsandcircles.order.entity;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,16 +15,22 @@ import com.gridsandcircles.global.entity.BaseTimeEntity;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.product.entity.Product;
+import com.gridsandcircles.shipment.entity.Shipment;
+import com.gridsandcircles.shipment.service.ShipmentCutoffCalculator;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -62,6 +70,13 @@ public class Order extends BaseTimeEntity {
 	@Column(nullable = false)
 	private int totalPrice;
 
+	@Column(name = "cutoff_date", nullable = false, updatable = false)
+	private LocalDate cutoffDate;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "shipment_id")
+	private Shipment shipment;
+
 	@OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<OrderItem> orderItems = new ArrayList<>();
 
@@ -86,6 +101,32 @@ public class Order extends BaseTimeEntity {
 
 	public List<OrderItem> getOrderItems() {
 		return Collections.unmodifiableList(orderItems);
+	}
+
+	public void confirmShipment(Shipment shipment, LocalDateTime now) {
+		if (status != OrderStatus.PENDING || this.shipment != null) {
+			throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);
+		}
+
+		if (shipment == null || now == null) {
+			throw new BusinessException(ErrorCode.INVALID_REQUEST);
+		}
+
+		if (cutoffDate == null || !ShipmentCutoffCalculator.isCutoffReached(cutoffDate, now)) {
+			throw new BusinessException(
+				ErrorCode.INVALID_ORDER_STATUS, "아직 주문 집계 마감 시간이 지나지 않았습니다.");
+		}
+
+		if (!Objects.equals(email, shipment.getEmail())
+			|| !Objects.equals(address, shipment.getAddress())
+			|| !Objects.equals(postcode, shipment.getPostcode())
+			|| !Objects.equals(cutoffDate, shipment.getCutoffDate())) {
+			throw new BusinessException(
+				ErrorCode.INVALID_REQUEST, "주문과 배송 그룹의 정보가 일치하지 않습니다.");
+		}
+
+		this.shipment = shipment;
+		this.status = OrderStatus.CONFIRMED;
 	}
 
 	private void addItem(Product product, int quantity) {
@@ -127,5 +168,10 @@ public class Order extends BaseTimeEntity {
 		if (orderLines == null || orderLines.isEmpty() || orderLines.stream().anyMatch(Objects::isNull)) {
 			throw new BusinessException(ErrorCode.INVALID_REQUEST, "주문할 상품을 1개 이상 담아 주세요.");
 		}
+	}
+
+	@PrePersist
+	private void assignCutoffDate() {
+		this.cutoffDate = ShipmentCutoffCalculator.calculateCutoffDate(getCreatedAt());
 	}
 }
