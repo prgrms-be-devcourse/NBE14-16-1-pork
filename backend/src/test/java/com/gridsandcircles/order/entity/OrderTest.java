@@ -181,19 +181,33 @@ class OrderTest {
 	}
 
 	@Test
-	@DisplayName("주소나 우편번호가 최대 길이를 넘으면 주문할 수 없다")
-	void addressAndPostcodeLength() {
+	@DisplayName("주소가 최대 길이를 넘으면 주문할 수 없다")
+	void addressLength() {
 		List<OrderLine> lines = List.of(new OrderLine(createProduct(5000), 1));
 		String maxAddress = "가".repeat(Order.MAX_ADDRESS_LENGTH);
-		String maxPostcode = "1".repeat(Order.MAX_POSTCODE_LENGTH);
 
-		Order order = Order.create(EMAIL, maxAddress, maxPostcode, lines);
-		assertThat(order.getAddress()).isEqualTo(maxAddress);
-		assertThat(order.getPostcode()).isEqualTo(maxPostcode);
-
+		assertThat(Order.create(EMAIL, maxAddress, POSTCODE, lines).getAddress()).isEqualTo(maxAddress);
 		assertInvalid(() -> Order.create(EMAIL, maxAddress + "가", POSTCODE, lines),
 			ErrorCode.INVALID_REQUEST);
-		assertInvalid(() -> Order.create(EMAIL, ADDRESS, maxPostcode + "1", lines),
-			ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("5자리 숫자 우편번호로 주문할 수 있다")
+	void createWithPostcode() {
+		List<OrderLine> lines = List.of(new OrderLine(createProduct(5000), 1));
+
+		assertThat(Order.create(EMAIL, ADDRESS, "06236", lines).getPostcode()).isEqualTo("06236");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"6236", "062361", "abc12", " 06236", "06236 ", "06-23", "０６２３６"})
+	@DisplayName("우편번호가 5자리 숫자가 아니면 주문할 수 없다")
+	void createWithInvalidPostcode(String postcode) {
+		List<OrderLine> lines = List.of(new OrderLine(createProduct(5000), 1));
+
+		assertThatThrownBy(() -> Order.create(EMAIL, ADDRESS, postcode, lines))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode", "message")
+			.containsExactly(ErrorCode.INVALID_REQUEST, "우편번호는 5자리 숫자여야 합니다.");
 	}
 }
