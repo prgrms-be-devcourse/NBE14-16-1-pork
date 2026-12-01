@@ -13,6 +13,19 @@ export type OrderCreateResponse = {
 	cutoffDate: string;
 };
 
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'CANCELED';
+
+export type OrderHistory = {
+	orderId: number;
+	createdAt: string;
+	representativeProductName: string;
+	otherItemCount: number;
+	address: string;
+	totalPrice: number;
+	status: OrderStatus;
+	cutoffDate: string;
+};
+
 export type Order = {
 	orderId: number;
 	email: string;
@@ -29,4 +42,8 @@ export function createOrder(request: OrderCreateRequest) {
 
 export function getOrder(orderId: number) {
 	return api<Order>(`/orders/${orderId}`);
+}
+
+export function getOrders(email: string) {
+	return api<OrderHistory[]>(`/orders?${new URLSearchParams({ email })}`);
 }

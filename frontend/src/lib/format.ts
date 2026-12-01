@@ -12,3 +12,7 @@ export function formatMonthDay(date: string) {
 export function formatDate(dateTime: string) {
 	return dateTime.slice(0, 10);
 }
+
+export function formatMonthDayTime(dateTime: string) {
+	return `${formatMonthDay(formatDate(dateTime))} ${dateTime.slice(11, 16)}`;
+}
