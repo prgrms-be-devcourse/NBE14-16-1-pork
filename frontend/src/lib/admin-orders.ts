@@ -22,6 +22,20 @@ export type AdminOrder = {
 	shipmentId: number | null;
 };
 
+export type AdminOrderDetail = {
+	orderId: number;
+	email: string;
+	address: string;
+	postcode: string;
+	status: OrderStatus;
+	totalPrice: number;
+	shipmentId: number | null;
+	cutoffDate: string;
+	items: { productId: number; productName: string; quantity: number; unitPrice: number }[];
+	createdAt: string;
+	updatedAt: string;
+};
+
 export type AdminOrderPage = {
 	orders: AdminOrder[];
 	page: number;
@@ -82,6 +96,11 @@ export function parseAdminOrderSearch(params: SearchParams): AdminOrderSearch {
 	};
 }
 
+export function parseOrderId(params: SearchParams) {
+	const orderId = Number(firstValue(params.orderId));
+	return Number.isInteger(orderId) && orderId >= 1 && orderId <= INT_MAX ? orderId : null;
+}
+
 export function hasSearchCondition(search: AdminOrderSearch) {
 	return Boolean(search.keyword || search.status || search.startDate || search.endDate);
 }
@@ -100,6 +119,10 @@ export function getAdminOrders(search: AdminOrderSearch) {
 	const query = new URLSearchParams(toSearchQuery(search));
 	query.set('page', String(search.page));
 	return api<AdminOrderPage>(`/admin/orders?${query}`);
+}
+
+export function getAdminOrder(orderId: number) {
+	return api<AdminOrderDetail>(`/admin/orders/${orderId}`);
 }
 
 export async function countAdminOrders(status: OrderStatus) {

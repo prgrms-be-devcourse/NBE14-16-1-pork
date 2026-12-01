@@ -1,7 +1,7 @@
 import { formatMonthDay } from '@/lib/format';
 
 const KST = 'Asia/Seoul';
-const CUTOFF_HOUR = 14;
+export const CUTOFF_HOUR = 14;
 
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: KST,
