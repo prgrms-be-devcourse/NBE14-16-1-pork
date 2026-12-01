@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 
 import { STAT_CARD_CLASS, TABLE_FRAME_HEIGHT_CLASS, TABLE_FRAME_STYLE } from './order-layout';
 
+import { OrderDetailHeader } from './order-detail-header';
+
 function OrderTableErrorFallback(_props: object, { retry }: ErrorInfo) {
 	return (
 		<div
@@ -40,5 +42,20 @@ function OrderStatsErrorFallback(_props: object, { retry }: ErrorInfo) {
 	);
 }
 
+function OrderDetailErrorFallback({ orderId }: { orderId: number }, { retry }: ErrorInfo) {
+	return (
+		<>
+			<OrderDetailHeader orderId={orderId} />
+			<div role='alert' className='flex flex-col items-center gap-md px-xl py-2xl text-center'>
+				<p className='text-body-medium text-text-secondary'>주문 상세를 불러오지 못했습니다.</p>
+				<Button type='button' variant='outline' onClick={() => retry()}>
+					다시 시도
+				</Button>
+			</div>
+		</>
+	);
+}
+
 export const OrderTableErrorBoundary = catchError(OrderTableErrorFallback);
+export const OrderDetailErrorBoundary = catchError(OrderDetailErrorFallback);
 export const OrderStatsErrorBoundary = catchError(OrderStatsErrorFallback);

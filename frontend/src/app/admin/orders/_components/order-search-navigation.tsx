@@ -4,6 +4,7 @@ import {
 	createContext,
 	use,
 	useEffect,
+	useOptimistic,
 	useRef,
 	useState,
 	useTransition,
@@ -27,20 +28,26 @@ type OrderSearchNavigation = {
 	scheduleKeyword: (keyword: string) => void;
 	submitKeyword: (keyword: string) => void;
 	resetConditions: () => void;
+	selectedOrderId: number | null;
+	openOrder: (orderId: number | null) => void;
 };
 
 const OrderSearchNavigationContext = createContext<OrderSearchNavigation | null>(null);
 
 export function OrderSearchNavigationProvider({
 	search,
+	orderId,
 	children,
 }: {
 	search: AdminOrderSearch;
+	orderId: number | null;
 	children: ReactNode;
 }) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const [isPending, startTransition] = useTransition();
+	const [, startOrderTransition] = useTransition();
+	const [selectedOrderId, setSelectedOrderId] = useOptimistic(orderId);
 	const [resetCount, setResetCount] = useState(0);
 	const latestSearchRef = useRef(search);
 	const pendingKeywordRef = useRef<string | null>(null);
@@ -52,12 +59,18 @@ export function OrderSearchNavigationProvider({
 
 	useEffect(() => () => clearTimeout(timerRef.current), []);
 
+	function toHref(next: AdminOrderSearch, nextOrderId: number | null = null) {
+		const query = new URLSearchParams(toSearchQuery(next));
+		if (nextOrderId !== null) query.set('orderId', String(nextOrderId));
+		const queryString = query.toString();
+		return queryString ? `${pathname}?${queryString}` : pathname;
+	}
+
 	function navigate(next: AdminOrderSearch, { replace = false }: NavigateOptions = {}) {
 		clearTimeout(timerRef.current);
 		pendingKeywordRef.current = null;
 		latestSearchRef.current = next;
-		const query = toSearchQuery(next);
-		const href = query ? `${pathname}?${query}` : pathname;
+		const href = toHref(next);
 		startTransition(() =>
 			replace ? router.replace(href, { scroll: false }) : router.push(href, { scroll: false })
 		);
@@ -85,6 +98,16 @@ export function OrderSearchNavigationProvider({
 		navigate({ page: 1 });
 	}
 
+	function openOrder(nextOrderId: number | null) {
+		const href = toHref(latestSearchRef.current, nextOrderId);
+		const opening = selectedOrderId === null && nextOrderId !== null;
+		startOrderTransition(() => {
+			setSelectedOrderId(nextOrderId);
+			if (opening) router.push(href, { scroll: false });
+			else router.replace(href, { scroll: false });
+		});
+	}
+
 	return (
 		<OrderSearchNavigationContext
 			value={{
@@ -96,6 +119,8 @@ export function OrderSearchNavigationProvider({
 				scheduleKeyword,
 				submitKeyword,
 				resetConditions,
+				selectedOrderId,
+				openOrder,
 			}}>
 			{children}
 		</OrderSearchNavigationContext>

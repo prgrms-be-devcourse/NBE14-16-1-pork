@@ -1,11 +1,14 @@
 import { Suspense, type ReactNode } from 'react';
 import { connection } from 'next/server';
 
-import { parseAdminOrderSearch, type SearchParams } from '@/lib/admin-orders';
+import { parseAdminOrderSearch, parseOrderId, type SearchParams } from '@/lib/admin-orders';
 import { getKstToday } from '@/lib/kst-date';
 
 import { OrderDateRangeFilter } from './order-date-range-filter';
-import { OrderTableErrorBoundary } from './order-error-boundaries';
+import { OrderDetail } from './order-detail';
+import { OrderDetailSheet } from './order-detail-sheet';
+import { OrderDetailSkeleton } from './order-detail-skeleton';
+import { OrderDetailErrorBoundary, OrderTableErrorBoundary } from './order-error-boundaries';
 import { OrderFilterPanel, OrderFilterPanelSkeleton } from './order-filter-panel';
 import { OrderResetButton } from './order-reset-button';
 import { OrderSearchInput } from './order-search-input';
@@ -48,11 +51,13 @@ export async function OrderSearchSection({
 }: {
 	searchParams: Promise<SearchParams>;
 }) {
-	const search = parseAdminOrderSearch(await searchParams);
+	const params = await searchParams;
+	const search = parseAdminOrderSearch(params);
+	const orderId = parseOrderId(params);
 	await connection();
 
 	return (
-		<OrderSearchNavigationProvider search={search}>
+		<OrderSearchNavigationProvider search={search} orderId={orderId}>
 			<OrderFilterPanel>
 				<FilterRow {...FILTER_ROWS.status} action={<OrderResetButton />}>
 					<OrderStatusFilter labelledBy={FILTER_ROWS.status.id} />
@@ -71,6 +76,15 @@ export async function OrderSearchSection({
 					</Suspense>
 				</OrderTableErrorBoundary>
 			</PendingArea>
+			<OrderDetailSheet orderId={orderId}>
+				{orderId !== null && (
+					<OrderDetailErrorBoundary key={orderId} orderId={orderId}>
+						<Suspense fallback={<OrderDetailSkeleton orderId={orderId} />}>
+							<OrderDetail orderId={orderId} />
+						</Suspense>
+					</OrderDetailErrorBoundary>
+				)}
+			</OrderDetailSheet>
 		</OrderSearchNavigationProvider>
 	);
 }
