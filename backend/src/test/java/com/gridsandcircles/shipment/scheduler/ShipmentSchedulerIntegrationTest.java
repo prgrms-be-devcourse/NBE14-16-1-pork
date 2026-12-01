@@ -26,13 +26,18 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
 import com.gridsandcircles.order.repository.OrderRepository;
+import com.gridsandcircles.order.service.OrderService;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
+import com.gridsandcircles.shipment.dto.ShipmentItemResponse;
+import com.gridsandcircles.shipment.dto.ShipmentOrderResponse;
 import com.gridsandcircles.shipment.repository.ShipmentRepository;
 import com.gridsandcircles.shipment.service.ShipmentMergeService;
+import com.gridsandcircles.shipment.service.ShipmentService;
 
 @DataJpaTest(properties = {
 	"spring.datasource.url=jdbc:h2:mem:shipment_scheduler_test;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -43,6 +48,8 @@ import com.gridsandcircles.shipment.service.ShipmentMergeService;
 @Import({
 	ShipmentScheduler.class,
 	ShipmentMergeService.class,
+	OrderService.class,
+	ShipmentService.class,
 	ShipmentSchedulerIntegrationTest.AuditConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -57,6 +64,12 @@ class ShipmentSchedulerIntegrationTest {
 
 	@Autowired
 	private ShipmentScheduler shipmentScheduler;
+
+	@Autowired
+	private OrderService orderService;
+
+	@Autowired
+	private ShipmentService shipmentService;
 
 	@Autowired
 	private OrderRepository orderRepository;
@@ -180,6 +193,105 @@ class ShipmentSchedulerIntegrationTest {
 
 		assertThat(shipmentRepository.count()).isEqualTo(2);
 		assertThat(assertConfirmed(todayId)).isEqualTo(todayShipmentId);
+	}
+
+	@Test
+	@DisplayName("주문 생성부터 배송 집계와 목록 및 상세 조회까지 정상적으로 연결된다")
+	void completeShipmentFlow() {
+		LocalDate cutoffDate = CUTOFF_TIME.toLocalDate();
+
+		Integer firstId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(2), ADDRESS, 2);
+
+		runAt(CUTOFF_TIME.minusSeconds(1));
+
+		assertPending(firstId);
+		assertThat(shipmentService.getShipments(cutoffDate)).isEmpty();
+
+		runAt(CUTOFF_TIME);
+
+		Integer shipmentId = assertConfirmed(firstId);
+
+		assertThat(shipmentService.getShipments(cutoffDate))
+			.singleElement()
+			.satisfies(row -> {
+				assertThat(row.shipmentId()).isEqualTo(shipmentId);
+				assertThat(row.orderCount()).isEqualTo(1L);
+			});
+
+		transactions.executeWithoutResult(status ->
+			productRepository.findById(productId)
+				.orElseThrow()
+				.update("테스트 원두", 7000, null, null));
+
+		Integer lateId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(1), ADDRESS, 3);
+
+		Integer otherAddressId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(1), "서울특별시 강서구", 4);
+
+		Integer futureId = createOrderAt(
+			CUTOFF_TIME, ADDRESS, 1);
+
+		runAt(CUTOFF_TIME.plusMinutes(1));
+
+		assertThat(assertConfirmed(lateId)).isEqualTo(shipmentId);
+
+		Integer otherShipmentId = assertConfirmed(otherAddressId);
+		assertThat(otherShipmentId).isNotEqualTo(shipmentId);
+
+		assertPending(futureId);
+
+		assertThat(shipmentService.getShipments(cutoffDate))
+			.hasSize(2)
+			.filteredOn(row -> row.shipmentId().equals(shipmentId))
+			.singleElement()
+			.satisfies(row ->
+				assertThat(row.orderCount()).isEqualTo(2L));
+
+		var detail = shipmentService.getShipmentDetail(shipmentId);
+
+		assertThat(detail.cutoffDate()).isEqualTo(cutoffDate);
+
+		assertThat(detail.orders()).containsExactly(
+			new ShipmentOrderResponse(firstId, 10000),
+			new ShipmentOrderResponse(lateId, 21000));
+
+		assertThat(detail.items()).containsExactly(
+			new ShipmentItemResponse(productId, "테스트 원두", 5L));
+
+		assertThat(orderService.getOrder(firstId).items())
+			.singleElement()
+			.satisfies(item ->
+				assertThat(item.unitPrice()).isEqualTo(5000));
+
+		runAt(CUTOFF_TIME.plusMinutes(2));
+
+		assertThat(shipmentRepository.count()).isEqualTo(2);
+		assertThat(shipmentService.getShipmentDetail(shipmentId))
+			.isEqualTo(detail);
+
+		assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
+			.isEmpty();
+
+		runAt(CUTOFF_TIME.plusDays(1));
+
+		assertThat(assertConfirmed(futureId)).isNotEqualTo(shipmentId);
+		assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
+			.hasSize(1);
+	}
+
+	private Integer createOrderAt(
+		LocalDateTime orderedAt, String address, int quantity
+	) {
+		auditClock.setNow(orderedAt);
+
+		return orderService.create(new OrderCreateRequest(
+			EMAIL,
+			address,
+			POSTCODE,
+			List.of(new OrderCreateRequest.Item(productId, quantity))
+		)).orderId();
 	}
 
 	private Integer saveOrder(LocalDateTime orderedAt) {
