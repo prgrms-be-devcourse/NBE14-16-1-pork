@@ -129,6 +129,23 @@ public class Order extends BaseTimeEntity {
 		this.status = OrderStatus.CONFIRMED;
 	}
 
+	public void cancel(LocalDateTime now) {
+		validateChangeable(now);
+		this.status = OrderStatus.CANCELED;
+	}
+
+	private void validateChangeable(LocalDateTime now) {
+		if (status == OrderStatus.CANCELED) {
+			throw new BusinessException(ErrorCode.ORDER_ALREADY_CANCELED);
+		}
+		if (status != OrderStatus.PENDING || shipment != null) {
+			throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);
+		}
+		if (OrderCutoffCalculator.isCutoffReached(cutoffDate, now)) {
+			throw new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED);
+		}
+	}
+
 	private void addItem(Product product, int quantity) {
 		orderItems.stream()
 			.filter(item -> item.isSameProduct(product))
