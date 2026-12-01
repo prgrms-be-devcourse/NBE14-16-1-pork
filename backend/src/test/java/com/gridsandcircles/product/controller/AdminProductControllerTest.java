@@ -164,6 +164,20 @@ class AdminProductControllerTest {
 	}
 
 	@Test
+	@DisplayName("이미지 URL이 http:// 또는 https://로 시작하지 않으면 400과 40001을 반환한다")
+	void createProductInvalidImageUrl() throws Exception {
+		given(productService.createProduct(any(ProductCreateRequest.class)))
+			.willThrow(new BusinessException(ErrorCode.INVALID_REQUEST, "이미지 주소는 http:// 또는 https://로 시작해야 합니다."));
+
+		mockMvc.perform(post(URL)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\": \"Kenya AA\", \"price\": 8000, \"imageUrl\": \"coffee.png\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001))
+			.andExpect(jsonPath("$.message").value("이미지 주소는 http:// 또는 https://로 시작해야 합니다."));
+	}
+
+	@Test
 	@DisplayName("요청 본문이 올바른 JSON이 아니면 400과 40001을 반환한다")
 	void createProductMalformedJson() throws Exception {
 		mockMvc.perform(post(URL)
