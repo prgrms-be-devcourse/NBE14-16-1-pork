@@ -13,6 +13,7 @@ import {
 import { formatCount, formatMonthDayTime, formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+import { TABLE_FRAME_HEIGHT_CLASS, TABLE_FRAME_STYLE } from './order-layout';
 import { OrderEmptyState, type EmptyReason } from './order-empty-state';
 import { OrderPagination, OrderPaginationSkeleton } from './order-pagination';
 
@@ -28,8 +29,8 @@ const COLUMNS = [
 ];
 
 const HEAD_CELL_CLASS =
-	'h-11 px-sm text-left text-body-medium font-regular text-text-secondary first:pl-md last:pr-md';
-const CELL_CLASS = 'h-10 px-sm text-body-medium first:pl-md last:pr-md';
+	'h-(--table-head-height) px-sm text-left text-body-medium font-regular text-text-secondary first:pl-md last:pr-md';
+const CELL_CLASS = 'h-(--table-row-height) px-sm text-body-medium first:pl-md last:pr-md';
 
 const BADGE_CLASS: Record<OrderStatus, string> = {
 	PENDING: 'border-bg-inverse bg-bg-inverse text-text-inverse',
@@ -129,7 +130,11 @@ function TableFrame({
 	return (
 		<section
 			aria-label='주문 목록'
-			className='relative h-[446px] overflow-hidden rounded-lg border border-border-default bg-bg-surface'>
+			style={TABLE_FRAME_STYLE}
+			className={cn(
+				'relative overflow-hidden rounded-lg border border-border-default bg-bg-surface',
+				TABLE_FRAME_HEIGHT_CLASS
+			)}>
 			<div className='h-full overflow-x-auto overflow-y-hidden'>
 				<table className='w-full min-w-[960px] table-fixed'>
 					<caption className='sr-only'>{caption}</caption>
@@ -139,7 +144,7 @@ function TableFrame({
 				</table>
 			</div>
 			{overlay && (
-				<div className='absolute inset-x-0 top-11 bottom-0 flex items-center justify-center'>
+				<div className='absolute inset-x-0 top-(--table-head-height) bottom-0 flex items-center justify-center'>
 					{overlay}
 				</div>
 			)}

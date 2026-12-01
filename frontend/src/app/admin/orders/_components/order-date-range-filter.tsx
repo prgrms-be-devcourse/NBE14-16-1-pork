@@ -67,6 +67,7 @@ function DateRangeFilter({ today, labelledBy }: Props) {
 	});
 	const customActive = customPicked || activePreset === undefined;
 	const selected = selectedRange(pendingStart, search);
+	const todayDate = toDate(today);
 	const fieldLabel =
 		startDate && endDate ? `${startDate.slice(5)} ~ ${endDate.slice(5)}` : '기간 선택';
 
@@ -114,17 +115,19 @@ function DateRangeFilter({ today, labelledBy }: Props) {
 						<button
 							type='button'
 							aria-label={`주문일 기간, ${fieldLabel}`}
-							className='ml-xs inline-flex h-9 w-[168px] shrink-0 items-center gap-xs rounded-md border border-border-default bg-bg-surface px-sm text-body-medium tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'>
+							className='ml-xs inline-flex h-9 w-[168px] shrink-0 items-center gap-xs rounded-md border border-border-default bg-bg-surface px-sm text-body-medium tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring'>
 							<CalendarIcon aria-hidden='true' className='size-4 shrink-0 text-text-secondary' />
 							{fieldLabel}
 						</button>
 					</PopoverTrigger>
-					<PopoverContent align='start' className='w-auto'>
+					<PopoverContent align='start' aria-label='주문일 기간 선택' className='w-auto'>
 						<Calendar
 							mode='range'
 							locale={ko}
 							numberOfMonths={2}
-							defaultMonth={selected?.from}
+							defaultMonth={selected?.from ?? todayDate}
+							endMonth={todayDate}
+							disabled={{ after: todayDate }}
 							selected={selected}
 							onDayClick={handleDayClick}
 						/>

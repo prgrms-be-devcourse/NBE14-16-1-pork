@@ -64,13 +64,13 @@ export function OrderSearchInput() {
 				onChange={handleChange}
 				onCompositionEnd={handleCompositionEnd}
 				onKeyDown={handleKeyDown}
-				className='h-9 w-full rounded-md border border-border-default bg-bg-surface pr-9 pl-9 text-body-medium placeholder:text-text-placeholder outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:hidden'
+				className='h-9 w-full rounded-md border border-border-default bg-bg-surface pr-9 pl-9 text-body-medium placeholder:text-text-placeholder outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden'
 			/>
 			{value && (
 				<button
 					type='button'
 					aria-label='검색어 지우기'
-					className='absolute top-1/2 right-xs inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-text-secondary outline-none hover:bg-bg-subtle focus-visible:ring-3 focus-visible:ring-ring/50'
+					className='absolute top-1/2 right-xs inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-text-secondary outline-none hover:bg-bg-subtle focus-visible:ring-3 focus-visible:ring-ring'
 					onClick={handleClear}>
 					<XIcon aria-hidden='true' className='size-4' />
 				</button>

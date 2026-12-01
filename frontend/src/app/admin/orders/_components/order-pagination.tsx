@@ -9,7 +9,7 @@ import { useOrderSearchNavigation } from './order-search-navigation';
 const VISIBLE_PAGE_COUNT = 5;
 
 const PAGE_BUTTON_CLASS =
-	'inline-flex size-9 items-center justify-center rounded-md border border-border-default bg-bg-surface text-body-medium tabular-nums transition-colors hover:bg-bg-subtle outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:text-text-placeholder motion-reduce:transition-none';
+	'inline-flex size-9 items-center justify-center rounded-md border border-border-default bg-bg-surface text-body-medium tabular-nums transition-colors hover:bg-bg-subtle outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:text-text-placeholder motion-reduce:transition-none';
 
 function visiblePages(page: number, totalPages: number) {
 	const lastPage = Math.max(totalPages, 1);

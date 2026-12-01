@@ -6,6 +6,7 @@ import { getKstToday } from '@/lib/kst-date';
 
 import { OrderDateRangeFilter } from './order-date-range-filter';
 import { OrderTableErrorBoundary } from './order-error-boundaries';
+import { OrderFilterPanel, OrderFilterPanelSkeleton } from './order-filter-panel';
 import { OrderResetButton } from './order-reset-button';
 import { OrderSearchInput } from './order-search-input';
 import { OrderSearchNavigationProvider, PendingArea } from './order-search-navigation';
@@ -17,16 +18,6 @@ const FILTER_ROWS = {
 	date: { id: 'order-filter-date', label: '주문일' },
 	keyword: { id: 'order-filter-keyword', label: '검색어' },
 } as const;
-
-function FilterPanel({ children }: { children: ReactNode }) {
-	return (
-		<section
-			aria-label='조회 조건'
-			className='flex flex-col gap-sm rounded-lg border border-border-default bg-bg-surface px-md py-sm'>
-			{children}
-		</section>
-	);
-}
 
 function FilterRow({
 	id,
@@ -62,7 +53,7 @@ export async function OrderSearchSection({
 
 	return (
 		<OrderSearchNavigationProvider search={search}>
-			<FilterPanel>
+			<OrderFilterPanel>
 				<FilterRow {...FILTER_ROWS.status} action={<OrderResetButton />}>
 					<OrderStatusFilter labelledBy={FILTER_ROWS.status.id} />
 				</FilterRow>
@@ -72,7 +63,7 @@ export async function OrderSearchSection({
 				<FilterRow {...FILTER_ROWS.keyword}>
 					<OrderSearchInput />
 				</FilterRow>
-			</FilterPanel>
+			</OrderFilterPanel>
 			<PendingArea>
 				<OrderTableErrorBoundary>
 					<Suspense fallback={<OrderTableSkeleton />}>
@@ -87,13 +78,13 @@ export async function OrderSearchSection({
 export function OrderSearchSectionSkeleton() {
 	return (
 		<>
-			<FilterPanel>
+			<OrderFilterPanelSkeleton>
 				{Object.values(FILTER_ROWS).map(({ id, label }) => (
 					<FilterRow key={id} id={`${id}-skeleton`} label={label}>
 						<div className='h-9 w-full rounded-md bg-bg-placeholder' />
 					</FilterRow>
 				))}
-			</FilterPanel>
+			</OrderFilterPanelSkeleton>
 			<OrderTableSkeleton />
 		</>
 	);

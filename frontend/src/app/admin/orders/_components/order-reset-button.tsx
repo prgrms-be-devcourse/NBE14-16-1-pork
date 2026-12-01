@@ -13,7 +13,7 @@ export function OrderResetButton() {
 		<button
 			type='button'
 			disabled={!hasSearchCondition(search)}
-			className='inline-flex h-9 shrink-0 items-center gap-2xs rounded-md px-xs text-body-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:text-text-placeholder'
+			className='inline-flex h-9 shrink-0 items-center gap-2xs rounded-md px-xs text-body-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:text-text-placeholder'
 			onClick={resetConditions}>
 			<RotateCcwIcon aria-hidden='true' className='size-4' />
 			조건 초기화
