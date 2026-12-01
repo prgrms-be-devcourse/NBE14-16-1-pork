@@ -12,7 +12,7 @@ export type CartItem = {
 
 type CartContextValue = {
 	items: CartItem[];
-	// 이미 담긴 상품이면 수량을 더한다
+	// 이미 담긴 상품이면 수량을 더하고, 상품명·가격은 방금 담은 최신 값으로 바꾼다
 	addItem: (item: CartItem) => void;
 	removeItem: (productId: number) => void;
 };
@@ -26,9 +26,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 		setItems((prev) => {
 			const isInCart = prev.some(({ productId }) => productId === item.productId);
 			if (!isInCart) return [...prev, item];
+			// 주문 금액은 백엔드가 주문 시점의 상품 가격으로 계산하므로, 주문서도 최신 가격을 보여준다
 			return prev.map((cartItem) =>
 				cartItem.productId === item.productId
-					? { ...cartItem, quantity: cartItem.quantity + item.quantity }
+					? { ...item, quantity: cartItem.quantity + item.quantity }
 					: cartItem
 			);
 		});
