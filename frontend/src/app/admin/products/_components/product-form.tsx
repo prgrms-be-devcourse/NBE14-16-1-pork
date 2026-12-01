@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -38,7 +38,7 @@ function toFormValues(product: Product | undefined): ProductFormValues {
 }
 
 type FieldProps = {
-	id: keyof ProductFormValues;
+	id: string;
 	label: string;
 	isRequired?: boolean;
 	hint?: string;
@@ -106,6 +106,9 @@ export function ProductForm({ product }: { product?: Product }) {
 	const [fieldErrors, setFieldErrors] = useState<ProductFormErrors>({});
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [isPending, startTransition] = useTransition();
+	// 이전 화면이 숨겨진 채 남아 있을 수 있어(뒤로 가기용) 폼마다 다른 id를 쓴다
+	const formId = useId();
+	const fieldId = (key: keyof ProductFormValues) => `${formId}-${key}`;
 
 	function handleChange(key: keyof ProductFormValues) {
 		return (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -123,7 +126,7 @@ export function ProductForm({ product }: { product?: Product }) {
 		setErrorMessage(null);
 		if (hasProductFormErrors(errors)) {
 			const firstInvalidKey = PRODUCT_FORM_FIELD_ORDER.find((key) => errors[key]);
-			if (firstInvalidKey) document.getElementById(firstInvalidKey)?.focus();
+			if (firstInvalidKey) document.getElementById(fieldId(firstInvalidKey))?.focus();
 			return;
 		}
 
@@ -153,13 +156,13 @@ export function ProductForm({ product }: { product?: Product }) {
 					<ImagePreview imageUrl={values.imageUrl.trim()} />
 					<div className='min-w-0 flex-1'>
 						<Field
-							id='imageUrl'
+							id={fieldId('imageUrl')}
 							label='이미지 주소'
 							hint='이미지 주소(https://…)를 입력하면 왼쪽에서 미리 볼 수 있습니다.'
 							error={fieldErrors.imageUrl}>
 							{(describedBy) => (
 								<input
-									id='imageUrl'
+									id={fieldId('imageUrl')}
 									name='imageUrl'
 									type='url'
 									inputMode='url'
@@ -178,10 +181,10 @@ export function ProductForm({ product }: { product?: Product }) {
 				</div>
 			</div>
 
-			<Field id='name' label='상품명' isRequired error={fieldErrors.name}>
+			<Field id={fieldId('name')} label='상품명' isRequired error={fieldErrors.name}>
 				{(describedBy) => (
 					<input
-						id='name'
+						id={fieldId('name')}
 						name='name'
 						type='text'
 						autoComplete='off'
@@ -198,14 +201,14 @@ export function ProductForm({ product }: { product?: Product }) {
 			</Field>
 
 			<Field
-				id='price'
+				id={fieldId('price')}
 				label='가격 (원)'
 				isRequired
 				hint='가격을 바꿔도 이미 접수된 주문은 주문 당시 가격이 유지됩니다.'
 				error={fieldErrors.price}>
 				{(describedBy) => (
 					<input
-						id='price'
+						id={fieldId('price')}
 						name='price'
 						type='text'
 						inputMode='numeric'
@@ -221,10 +224,10 @@ export function ProductForm({ product }: { product?: Product }) {
 				)}
 			</Field>
 
-			<Field id='description' label='상품 설명' error={fieldErrors.description}>
+			<Field id={fieldId('description')} label='상품 설명' error={fieldErrors.description}>
 				{(describedBy) => (
 					<textarea
-						id='description'
+						id={fieldId('description')}
 						name='description'
 						rows={5}
 						placeholder='원산지, 로스팅, 맛 노트 등'
