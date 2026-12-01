@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -126,6 +127,74 @@ class OrderServiceTest {
 			ErrorCode.INVALID_EMAIL);
 		assertError(request(new Item(product.getId(), 0)), ErrorCode.INVALID_QUANTITY);
 		assertError(request(), ErrorCode.INVALID_REQUEST);
+	}
+
+	private Order saveOrder() {
+		Product product = saveProduct(5000);
+		Integer orderId = orderService.create(request(new Item(product.getId(), 1))).orderId();
+		return orderRepository.findById(orderId).orElseThrow();
+	}
+
+	private void assertCancelError(Integer orderId, LocalDateTime now, ErrorCode errorCode) {
+		assertThatThrownBy(() -> orderService.cancel(orderId, now))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(errorCode);
+	}
+
+	@Test
+	@DisplayName("마감 전 주문을 취소하면 CANCELED가 되고 배송 집계 대상에서 빠진다")
+	void cancel() {
+		Order order = saveOrder();
+
+		orderService.cancel(order.getId(), order.getCutoffDate().atTime(13, 59, 59));
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus())
+			.isEqualTo(OrderStatus.CANCELED);
+		assertThat(orderRepository.findAllByCutoffDateAndStatusAndShipmentIsNullOrderByIdAsc(
+			order.getCutoffDate(), OrderStatus.PENDING)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("집계 마감 시각(14:00)이 지나면 아직 PENDING이어도 ORDER_CUTOFF_PASSED")
+	void cancelAfterCutoff() {
+		Order order = saveOrder();
+
+		assertCancelError(order.getId(), order.getCutoffDate().atTime(14, 0), ErrorCode.ORDER_CUTOFF_PASSED);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+	}
+
+	@Test
+	@DisplayName("이미 취소된 주문이면 ORDER_ALREADY_CANCELED")
+	void cancelTwice() {
+		Order order = saveOrder();
+		LocalDateTime beforeCutoff = order.getCutoffDate().atTime(13, 0);
+		orderService.cancel(order.getId(), beforeCutoff);
+
+		assertCancelError(order.getId(), beforeCutoff, ErrorCode.ORDER_ALREADY_CANCELED);
+	}
+
+	@Test
+	@DisplayName("배송에 묶여 확정된 주문이면 INVALID_ORDER_STATUS")
+	void cancelConfirmedOrder() {
+		Order order = saveOrder();
+		Shipment shipment = entityManager.persist(Shipment.builder()
+			.email(order.getEmail())
+			.address(order.getAddress())
+			.postcode(order.getPostcode())
+			.cutoffDate(order.getCutoffDate())
+			.build());
+		order.confirmShipment(shipment, order.getCutoffDate().atTime(14, 0));
+
+		assertCancelError(order.getId(), order.getCutoffDate().atTime(13, 0), ErrorCode.INVALID_ORDER_STATUS);
+	}
+
+	@Test
+	@DisplayName("없는 주문을 취소하면 ORDER_NOT_FOUND")
+	void cancelNotFound() {
+		assertCancelError(999, LocalDateTime.now(), ErrorCode.ORDER_NOT_FOUND);
 	}
 
 	@Test

@@ -3,9 +3,11 @@ package com.gridsandcircles.order.controller;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -97,6 +99,31 @@ class OrderControllerTest {
 		postOrder(VALID_BODY)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40002));
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 주문을 취소하면 200과 빈 content를 반환한다")
+	void cancel() throws Exception {
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+
+		verify(orderService).cancel(101);
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 취소할 수 없는 주문이면 해당 에러 코드를 반환한다")
+	void cancelWithBusinessError() throws Exception {
+		willThrow(new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED)).given(orderService).cancel(101);
+		willThrow(new BusinessException(ErrorCode.ORDER_NOT_FOUND)).given(orderService).cancel(999);
+
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40903));
+		mockMvc.perform(patch("/api/v1/orders/999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40402));
 	}
 
 	@Test
