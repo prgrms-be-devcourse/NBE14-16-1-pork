@@ -63,13 +63,13 @@ class ShipmentSchedulerIntegrationTest {
 	private static final String POSTCODE = "06133";
 
 	@Autowired
-private ShipmentScheduler shipmentScheduler;
+	private ShipmentScheduler shipmentScheduler;
 
-@Autowired
-private OrderService orderService;
+	@Autowired
+	private OrderService orderService;
 
-@Autowired
-private ShipmentService shipmentService;
+	@Autowired
+	private ShipmentService shipmentService;
 
 	@Autowired
 	private OrderRepository orderRepository;
@@ -195,104 +195,104 @@ private ShipmentService shipmentService;
 		assertThat(assertConfirmed(todayId)).isEqualTo(todayShipmentId);
 	}
 
-@Test
-@DisplayName("주문 생성부터 배송 집계와 목록 및 상세 조회까지 정상적으로 연결된다")
-void completeShipmentFlow() {
-LocalDate cutoffDate = CUTOFF_TIME.toLocalDate();
+	@Test
+	@DisplayName("주문 생성부터 배송 집계와 목록 및 상세 조회까지 정상적으로 연결된다")
+	void completeShipmentFlow() {
+		LocalDate cutoffDate = CUTOFF_TIME.toLocalDate();
 
-Integer firstId = createOrderAt(
-CUTOFF_TIME.minusSeconds(2), ADDRESS, 2);
+		Integer firstId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(2), ADDRESS, 2);
 
-runAt(CUTOFF_TIME.minusSeconds(1));
+		runAt(CUTOFF_TIME.minusSeconds(1));
 
-assertPending(firstId);
-assertThat(shipmentService.getShipments(cutoffDate)).isEmpty();
+		assertPending(firstId);
+		assertThat(shipmentService.getShipments(cutoffDate)).isEmpty();
 
-runAt(CUTOFF_TIME);
+		runAt(CUTOFF_TIME);
 
-Integer shipmentId = assertConfirmed(firstId);
+		Integer shipmentId = assertConfirmed(firstId);
 
-assertThat(shipmentService.getShipments(cutoffDate))
-.singleElement()
-.satisfies(row -> {
-assertThat(row.shipmentId()).isEqualTo(shipmentId);
-assertThat(row.orderCount()).isEqualTo(1L);
-});
+		assertThat(shipmentService.getShipments(cutoffDate))
+			.singleElement()
+			.satisfies(row -> {
+				assertThat(row.shipmentId()).isEqualTo(shipmentId);
+				assertThat(row.orderCount()).isEqualTo(1L);
+			});
 
-transactions.executeWithoutResult(status ->
-productRepository.findById(productId)
-.orElseThrow()
-.update("테스트 원두", 7000, null, null));
+		transactions.executeWithoutResult(status ->
+			productRepository.findById(productId)
+				.orElseThrow()
+				.update("테스트 원두", 7000, null, null));
 
-Integer lateId = createOrderAt(
-CUTOFF_TIME.minusSeconds(1), ADDRESS, 3);
+		Integer lateId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(1), ADDRESS, 3);
 
-Integer otherAddressId = createOrderAt(
-CUTOFF_TIME.minusSeconds(1), "서울특별시 강서구", 4);
+		Integer otherAddressId = createOrderAt(
+			CUTOFF_TIME.minusSeconds(1), "서울특별시 강서구", 4);
 
-Integer futureId = createOrderAt(
-CUTOFF_TIME, ADDRESS, 1);
+		Integer futureId = createOrderAt(
+			CUTOFF_TIME, ADDRESS, 1);
 
-runAt(CUTOFF_TIME.plusMinutes(1));
+		runAt(CUTOFF_TIME.plusMinutes(1));
 
-assertThat(assertConfirmed(lateId)).isEqualTo(shipmentId);
+		assertThat(assertConfirmed(lateId)).isEqualTo(shipmentId);
 
-Integer otherShipmentId = assertConfirmed(otherAddressId);
-assertThat(otherShipmentId).isNotEqualTo(shipmentId);
+		Integer otherShipmentId = assertConfirmed(otherAddressId);
+		assertThat(otherShipmentId).isNotEqualTo(shipmentId);
 
-assertPending(futureId);
+		assertPending(futureId);
 
-assertThat(shipmentService.getShipments(cutoffDate))
-.hasSize(2)
-.filteredOn(row -> row.shipmentId().equals(shipmentId))
-.singleElement()
-.satisfies(row ->
-assertThat(row.orderCount()).isEqualTo(2L));
+		assertThat(shipmentService.getShipments(cutoffDate))
+			.hasSize(2)
+			.filteredOn(row -> row.shipmentId().equals(shipmentId))
+			.singleElement()
+			.satisfies(row ->
+				assertThat(row.orderCount()).isEqualTo(2L));
 
-var detail = shipmentService.getShipmentDetail(shipmentId);
+		var detail = shipmentService.getShipmentDetail(shipmentId);
 
-assertThat(detail.cutoffDate()).isEqualTo(cutoffDate);
+		assertThat(detail.cutoffDate()).isEqualTo(cutoffDate);
 
-assertThat(detail.orders()).containsExactly(
-new ShipmentOrderResponse(firstId, 10000),
-new ShipmentOrderResponse(lateId, 21000));
+		assertThat(detail.orders()).containsExactly(
+			new ShipmentOrderResponse(firstId, 10000),
+			new ShipmentOrderResponse(lateId, 21000));
 
-assertThat(detail.items()).containsExactly(
-new ShipmentItemResponse(productId, "테스트 원두", 5L));
+		assertThat(detail.items()).containsExactly(
+			new ShipmentItemResponse(productId, "테스트 원두", 5L));
 
-assertThat(orderService.getOrder(firstId).items())
-.singleElement()
-.satisfies(item ->
-assertThat(item.unitPrice()).isEqualTo(5000));
+		assertThat(orderService.getOrder(firstId).items())
+			.singleElement()
+			.satisfies(item ->
+				assertThat(item.unitPrice()).isEqualTo(5000));
 
-runAt(CUTOFF_TIME.plusMinutes(2));
+		runAt(CUTOFF_TIME.plusMinutes(2));
 
-assertThat(shipmentRepository.count()).isEqualTo(2);
-assertThat(shipmentService.getShipmentDetail(shipmentId))
-.isEqualTo(detail);
+		assertThat(shipmentRepository.count()).isEqualTo(2);
+		assertThat(shipmentService.getShipmentDetail(shipmentId))
+			.isEqualTo(detail);
 
-assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
-.isEmpty();
+		assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
+			.isEmpty();
 
-runAt(CUTOFF_TIME.plusDays(1));
+		runAt(CUTOFF_TIME.plusDays(1));
 
-assertThat(assertConfirmed(futureId)).isNotEqualTo(shipmentId);
-assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
-.hasSize(1);
-}
+		assertThat(assertConfirmed(futureId)).isNotEqualTo(shipmentId);
+		assertThat(shipmentService.getShipments(cutoffDate.plusDays(1)))
+			.hasSize(1);
+	}
 
-private Integer createOrderAt(
-LocalDateTime orderedAt, String address, int quantity
-) {
-auditClock.setNow(orderedAt);
+	private Integer createOrderAt(
+		LocalDateTime orderedAt, String address, int quantity
+	) {
+		auditClock.setNow(orderedAt);
 
-return orderService.create(new OrderCreateRequest(
-EMAIL,
-address,
-POSTCODE,
-List.of(new OrderCreateRequest.Item(productId, quantity))
-)).orderId();
-}
+		return orderService.create(new OrderCreateRequest(
+			EMAIL,
+			address,
+			POSTCODE,
+			List.of(new OrderCreateRequest.Item(productId, quantity))
+		)).orderId();
+	}
 
 	private Integer saveOrder(LocalDateTime orderedAt) {
 		auditClock.setNow(orderedAt);
