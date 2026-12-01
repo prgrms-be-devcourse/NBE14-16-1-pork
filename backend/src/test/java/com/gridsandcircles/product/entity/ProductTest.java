@@ -93,6 +93,67 @@ class ProductTest {
 			.isEqualTo(ErrorCode.INVALID_REQUEST);
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"http://example.com/kenya.png", "https://cdn.example.com/beans/kenya.jpg?w=300"})
+	@DisplayName("이미지 URL이 http:// 또는 https://로 시작하면 그대로 저장한다")
+	void createWithHttpImageUrl(String imageUrl) {
+		Product product = Product.builder().name("원두").price(5000).imageUrl(imageUrl).build();
+
+		assertThat(product.getImageUrl()).isEqualTo(imageUrl);
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {" ", "\t\n"})
+	@DisplayName("이미지 URL이 비어 있으면 이미지 없음(null)으로 저장한다")
+	void createWithBlankImageUrl(String imageUrl) {
+		Product product = Product.builder().name("원두").price(5000).imageUrl(imageUrl).build();
+
+		assertThat(product.getImageUrl()).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"ftp://example.com/kenya.png",
+		"coffee.png",
+		"//cdn.example.com/kenya.png",
+		"https://",
+		"https://example.com/kenya beans.png",
+		" https://example.com/kenya.png"
+	})
+	@DisplayName("이미지 URL이 http:// 또는 https://로 시작하지 않거나 공백이 있으면 상품을 생성할 수 없다")
+	void createWithInvalidImageUrl(String imageUrl) {
+		assertThatThrownBy(() -> Product.builder().name("원두").price(5000).imageUrl(imageUrl).build())
+			.isInstanceOf(BusinessException.class)
+			.hasMessage("이미지 주소는 http:// 또는 https://로 시작해야 합니다.")
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("이미지 URL 형식이 틀리면 상품을 수정할 수 없고 기존 값이 유지된다")
+	void updateWithInvalidImageUrl() {
+		Product product = createProduct();
+
+		assertThatThrownBy(() -> product.update("원두", 6000, null, "coffee.png"))
+			.isInstanceOf(BusinessException.class)
+			.hasMessage("이미지 주소는 http:// 또는 https://로 시작해야 합니다.")
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_REQUEST);
+		assertThat(product.getImageUrl()).isEqualTo("https://example.com/columbia.png");
+		assertThat(product.getPrice()).isEqualTo(5000);
+	}
+
+	@Test
+	@DisplayName("이미지 URL을 빈 문자열로 수정하면 이미지 없음(null)이 된다")
+	void updateWithBlankImageUrl() {
+		Product product = createProduct();
+
+		product.update("원두", 6000, null, "");
+
+		assertThat(product.getImageUrl()).isNull();
+	}
+
 	@Test
 	@DisplayName("상품명이 비어 있으면 상품을 수정할 수 없고 기존 값이 유지된다")
 	void updateWithBlankName() {

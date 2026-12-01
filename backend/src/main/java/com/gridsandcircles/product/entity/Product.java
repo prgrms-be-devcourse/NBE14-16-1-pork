@@ -1,5 +1,7 @@
 package com.gridsandcircles.product.entity;
 
+import java.util.regex.Pattern;
+
 import com.gridsandcircles.global.entity.BaseTimeEntity;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
@@ -28,6 +30,9 @@ public class Product extends BaseTimeEntity {
 	public static final int MAX_DESCRIPTION_LENGTH = 1000;
 	public static final int MAX_IMAGE_URL_LENGTH = 500;
 
+	// 화면에서 이미지로 그릴 수 있는 주소만 받는다. 프론트 검사(product-form.ts)와 같은 규칙이다
+	private static final Pattern IMAGE_URL_PATTERN = Pattern.compile("^https?://\\S+$");
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "product_id")
@@ -50,21 +55,23 @@ public class Product extends BaseTimeEntity {
 
 	@Builder
 	private Product(String name, int price, String description, String imageUrl) {
-		validate(name, price, description, imageUrl);
+		String normalizedImageUrl = normalizeImageUrl(imageUrl);
+		validate(name, price, description, normalizedImageUrl);
 		this.name = name;
 		this.price = price;
 		this.description = description;
-		this.imageUrl = imageUrl;
+		this.imageUrl = normalizedImageUrl;
 		this.isDeleted = false;
 	}
 
 	public void update(String name, int price, String description, String imageUrl) {
 		validateNotDeleted();
-		validate(name, price, description, imageUrl);
+		String normalizedImageUrl = normalizeImageUrl(imageUrl);
+		validate(name, price, description, normalizedImageUrl);
 		this.name = name;
 		this.price = price;
 		this.description = description;
-		this.imageUrl = imageUrl;
+		this.imageUrl = normalizedImageUrl;
 	}
 
 	/**
@@ -92,7 +99,25 @@ public class Product extends BaseTimeEntity {
 		validateName(name);
 		validatePrice(price);
 		validateMaxLength(description, MAX_DESCRIPTION_LENGTH, "상품 설명은");
+		validateImageUrl(imageUrl);
+	}
+
+	/**
+	 * 빈 문자열이나 공백뿐인 이미지 주소는 이미지 없음(null)으로 저장한다.
+	 * 프론트도 빈칸을 null로 보내므로 API를 직접 호출해도 같은 결과가 되게 한다.
+	 */
+	private static String normalizeImageUrl(String imageUrl) {
+		if (imageUrl == null || imageUrl.isBlank()) {
+			return null;
+		}
+		return imageUrl;
+	}
+
+	private static void validateImageUrl(String imageUrl) {
 		validateMaxLength(imageUrl, MAX_IMAGE_URL_LENGTH, "이미지 URL은");
+		if (imageUrl != null && !IMAGE_URL_PATTERN.matcher(imageUrl).matches()) {
+			throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미지 주소는 http:// 또는 https://로 시작해야 합니다.");
+		}
 	}
 
 	private static void validateName(String name) {
