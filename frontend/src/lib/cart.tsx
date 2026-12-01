@@ -15,6 +15,7 @@ type CartContextValue = {
 	// 이미 담긴 상품이면 수량을 더하고, 상품명·가격은 방금 담은 최신 값으로 바꾼다
 	addItem: (item: CartItem) => void;
 	removeItem: (productId: number) => void;
+	clearItems: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -39,7 +40,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 		setItems((prev) => prev.filter((cartItem) => cartItem.productId !== productId));
 	}, []);
 
-	const value = useMemo(() => ({ items, addItem, removeItem }), [items, addItem, removeItem]);
+	const clearItems = useCallback(() => setItems([]), []);
+
+	const value = useMemo(
+		() => ({ items, addItem, removeItem, clearItems }),
+		[items, addItem, removeItem, clearItems]
+	);
 
 	return <CartContext value={value}>{children}</CartContext>;
 }
