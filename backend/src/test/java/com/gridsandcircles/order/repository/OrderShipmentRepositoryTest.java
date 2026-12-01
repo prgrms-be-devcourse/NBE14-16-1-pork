@@ -242,6 +242,64 @@ class OrderShipmentRepositoryTest {
 		assertThat(result).isEmpty();
 	}
 
+	@Test
+	@DisplayName("과거 및 당일의 미집계 주문 마감일만 중복 없이 조회한다")
+	void findPendingCutoffDates() {
+		Product product = saveProduct();
+
+		saveOrder(product, CUTOFF_DATE.minusDays(2).atTime(13, 0));
+		saveOrder(product, CUTOFF_DATE.atTime(10, 0));
+		saveOrder(product, CUTOFF_DATE.atTime(11, 0));
+		saveOrder(product, CUTOFF_DATE.atTime(14, 0));
+
+		Order canceled = saveOrder(
+			product, CUTOFF_DATE.minusDays(1).atTime(13, 0));
+
+		Order confirmed = saveOrder(
+			product, CUTOFF_DATE.minusDays(3).atTime(13, 0));
+
+		LocalDateTime now = CUTOFF_DATE.atTime(14, 0);
+		dateTimeProvider.setNow(now);
+
+		Shipment shipment = shipmentRepository.saveAndFlush(
+			Shipment.builder()
+				.email(EMAIL)
+				.address(ADDRESS)
+				.postcode(POSTCODE)
+				.cutoffDate(confirmed.getCutoffDate())
+				.build());
+
+		confirmed.confirmShipment(shipment, now);
+
+		entityManager.flush();
+
+		entityManager.getEntityManager()
+			.createNativeQuery(
+				"UPDATE orders SET status = 'CANCELED' WHERE order_id = :id")
+			.setParameter("id", canceled.getId())
+			.executeUpdate();
+
+		entityManager.clear();
+
+		List<LocalDate> result = orderRepository
+			.findDistinctCutoffDatesUpTo(CUTOFF_DATE, OrderStatus.PENDING);
+
+		assertThat(result).containsExactly(
+			CUTOFF_DATE.minusDays(2), CUTOFF_DATE);
+	}
+
+	@Test
+	@DisplayName("마감된 미집계 주문이 없으면 빈 날짜 목록을 반환한다")
+	void findEmptyPendingCutoffDates() {
+		Product product = saveProduct();
+		saveOrder(product, CUTOFF_DATE.atTime(14, 0));
+
+		List<LocalDate> result = orderRepository
+			.findDistinctCutoffDatesUpTo(CUTOFF_DATE, OrderStatus.PENDING);
+
+		assertThat(result).isEmpty();
+	}
+
 	private Product saveProduct() {
 		return productRepository.saveAndFlush(
 			Product.builder()
