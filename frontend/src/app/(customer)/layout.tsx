@@ -1,3 +1,5 @@
+import { CartProvider } from '@/lib/cart';
+
 // 고객 페이지 공통 레이아웃: (customer) 라우트 그룹은 URL에 나타나지 않으므로 고객 화면은 "/"부터 시작한다
 export default function CustomerLayout({ children }: LayoutProps<'/'>) {
 	return (
@@ -7,7 +9,9 @@ export default function CustomerLayout({ children }: LayoutProps<'/'>) {
 					<span className='text-heading-h3'>Grids &amp; Circles</span>
 				</div>
 			</header>
-			<main className='mx-auto w-full max-w-(--size-screen) flex-1 px-xl py-2xl'>{children}</main>
+			<main className='mx-auto w-full max-w-(--size-screen) flex-1 px-xl py-2xl'>
+				<CartProvider>{children}</CartProvider>
+			</main>
 		</div>
 	);
 }
