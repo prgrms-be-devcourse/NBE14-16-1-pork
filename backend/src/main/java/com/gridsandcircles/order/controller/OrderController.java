@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,6 +15,7 @@ import com.gridsandcircles.global.response.ApiResponse;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.service.OrderService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,6 +41,14 @@ public class OrderController {
 	@GetMapping("/{orderId}")
 	public ResponseEntity<ApiResponse<OrderResponse>> getOrder(@PathVariable Integer orderId) {
 		return ResponseEntity.ok(ApiResponse.ok(orderService.getOrder(orderId)));
+	}
+
+	@Operation(summary = "주문 수정",
+		description = "집계 마감 전 주문의 상품·수량·주소를 바꾼다. 수량을 늘리거나 새로 담은 상품은 현재 가격을 적용한다.")
+	@PutMapping("/{orderId}")
+	public ResponseEntity<ApiResponse<OrderResponse>> update(
+		@PathVariable Integer orderId, @Valid @RequestBody OrderUpdateRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok(orderService.update(orderId, request)));
 	}
 
 	@Operation(summary = "주문 취소",
