@@ -3,6 +3,7 @@ package com.gridsandcircles.order.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,5 +39,13 @@ public class OrderController {
 	@GetMapping("/{orderId}")
 	public ResponseEntity<ApiResponse<OrderResponse>> getOrder(@PathVariable Integer orderId) {
 		return ResponseEntity.ok(ApiResponse.ok(orderService.getOrder(orderId)));
+	}
+
+	@Operation(summary = "주문 취소",
+		description = "집계 마감 전 PENDING 주문을 CANCELED로 바꾼다. 이미 취소 40902, 마감 지남 40903, 배송 확정 40904.")
+	@PatchMapping("/{orderId}")
+	public ResponseEntity<ApiResponse<Void>> cancel(@PathVariable Integer orderId) {
+		orderService.cancel(orderId);
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

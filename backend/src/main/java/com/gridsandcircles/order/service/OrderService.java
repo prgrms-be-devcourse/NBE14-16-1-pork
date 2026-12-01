@@ -1,10 +1,12 @@
 package com.gridsandcircles.order.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gridsandcircles.BackendApplication;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
@@ -34,11 +36,22 @@ public class OrderService {
 		return OrderCreateResponse.from(orderRepository.save(order));
 	}
 
+	public void cancel(Integer orderId) {
+		cancel(orderId, LocalDateTime.now(BackendApplication.TIME_ZONE));
+	}
+
+	void cancel(Integer orderId, LocalDateTime now) {
+		findOrder(orderId).cancel(now);
+	}
+
 	@Transactional(readOnly = true)
 	public OrderResponse getOrder(Integer orderId) {
-		Order order = orderRepository.findById(orderId)
+		return OrderResponse.from(findOrder(orderId));
+	}
+
+	private Order findOrder(Integer orderId) {
+		return orderRepository.findById(orderId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
-		return OrderResponse.from(order);
 	}
 
 	private Product findProduct(Integer productId) {
