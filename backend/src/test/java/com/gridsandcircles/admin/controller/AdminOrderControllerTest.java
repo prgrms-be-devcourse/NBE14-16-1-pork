@@ -1,6 +1,7 @@
 package com.gridsandcircles.admin.controller;
 
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -20,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
 import com.gridsandcircles.admin.dto.AdminOrderResponse;
 import com.gridsandcircles.admin.service.AdminOrderQueryService;
@@ -72,5 +75,44 @@ class AdminOrderControllerTest {
 			.andExpect(jsonPath("$.code").value(40001));
 
 		verify(adminOrderQueryService, never()).getOrders(anyInt());
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/admin/orders/{orderId} - 주문 상세를 공통 응답 형식으로 반환한다")
+	void getOrderDetail() throws Exception {
+		AdminOrderDetailResponse detail = new AdminOrderDetailResponse(
+			101, "customer@example.com", "서울특별시 강남구 테헤란로 123", "06133",
+			OrderStatus.CONFIRMED, 16000, 201, LocalDate.of(2026, 11, 26),
+			List.of(new AdminOrderDetailResponse.Item(1, "Columbia Nariño", 2, 5000)),
+			LocalDateTime.of(2026, 11, 26, 13, 0), LocalDateTime.of(2026, 11, 26, 14, 0));
+		given(adminOrderQueryService.getOrder(101)).willReturn(detail);
+
+		mockMvc.perform(get("/api/v1/admin/orders/101"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.orderId").value(101))
+			.andExpect(jsonPath("$.content.email").value("customer@example.com"))
+			.andExpect(jsonPath("$.content.address").value("서울특별시 강남구 테헤란로 123"))
+			.andExpect(jsonPath("$.content.postcode").value("06133"))
+			.andExpect(jsonPath("$.content.status").value("CONFIRMED"))
+			.andExpect(jsonPath("$.content.totalPrice").value(16000))
+			.andExpect(jsonPath("$.content.shipmentId").value(201))
+			.andExpect(jsonPath("$.content.cutoffDate").value("2026-11-26"))
+			.andExpect(jsonPath("$.content.items[0].productId").value(1))
+			.andExpect(jsonPath("$.content.items[0].productName").value("Columbia Nariño"))
+			.andExpect(jsonPath("$.content.items[0].quantity").value(2))
+			.andExpect(jsonPath("$.content.items[0].unitPrice").value(5000))
+			.andExpect(jsonPath("$.content.createdAt").exists())
+			.andExpect(jsonPath("$.content.updatedAt").exists());
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/admin/orders/abc - 주문 번호가 숫자가 아니면 400과 40001을 반환한다")
+	void getOrderDetailWithNonNumericId() throws Exception {
+		mockMvc.perform(get("/api/v1/admin/orders/abc"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+
+		verify(adminOrderQueryService, never()).getOrder(any());
 	}
 }
