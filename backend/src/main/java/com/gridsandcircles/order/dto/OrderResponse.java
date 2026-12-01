@@ -30,8 +30,8 @@ public record OrderResponse(
 			order.getPostcode(),
 			order.getStatus(),
 			order.getTotalPrice(),
-			null,
-			null,
+			order.getShipment() == null ? null : order.getShipment().getId(),
+			order.getCutoffDate(),
 			order.getOrderItems().stream().map(Item::from).toList(),
 			order.getCreatedAt(),
 			order.getUpdatedAt()

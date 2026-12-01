@@ -22,11 +22,13 @@ import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.Order;
+import com.gridsandcircles.order.entity.OrderCutoffCalculator;
 import com.gridsandcircles.order.entity.OrderItem;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
+import com.gridsandcircles.shipment.entity.Shipment;
 
 @DataJpaTest
 @Import({JpaAuditingConfig.class, OrderService.class})
@@ -74,8 +76,9 @@ class OrderServiceTest {
 		assertThat(response.totalPrice()).isEqualTo(17000);
 		assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
 		assertThat(response.shipmentId()).isNull();
-		assertThat(response.cutoffDate()).isNull();
 		assertThat(response.createdAt()).isNotNull();
+		assertThat(response.cutoffDate())
+			.isEqualTo(OrderCutoffCalculator.calculateCutoffDate(response.createdAt()));
 
 		Order saved = orderRepository.findById(response.orderId()).orElseThrow();
 		assertThat(saved.getOrderItems())
@@ -145,7 +148,8 @@ class OrderServiceTest {
 		assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
 		assertThat(response.totalPrice()).isEqualTo(17000);
 		assertThat(response.shipmentId()).isNull();
-		assertThat(response.cutoffDate()).isNull();
+		assertThat(response.cutoffDate())
+			.isEqualTo(OrderCutoffCalculator.calculateCutoffDate(response.createdAt()));
 		assertThat(response.createdAt()).isNotNull();
 		assertThat(response.updatedAt()).isNotNull();
 		assertThat(response.items())
@@ -154,6 +158,29 @@ class OrderServiceTest {
 			.containsExactlyInAnyOrder(
 				tuple(columbia.getId(), "Columbia Nariño", 2, 5000),
 				tuple(brazil.getId(), "Brazil Serra", 1, 7000));
+	}
+
+	@Test
+	@DisplayName("집계된 주문의 상세는 배송 ID와 확정 상태를 반환한다")
+	void getConfirmedOrder() {
+		Product product = saveProduct(5000);
+		Integer orderId = orderService.create(request(new Item(product.getId(), 1))).orderId();
+		Order order = orderRepository.findById(orderId).orElseThrow();
+		Shipment shipment = entityManager.persist(Shipment.builder()
+			.email(order.getEmail())
+			.address(order.getAddress())
+			.postcode(order.getPostcode())
+			.cutoffDate(order.getCutoffDate())
+			.build());
+		order.confirmShipment(shipment, order.getCutoffDate().atTime(14, 0));
+		entityManager.flush();
+		entityManager.clear();
+
+		OrderResponse response = orderService.getOrder(orderId);
+
+		assertThat(response.shipmentId()).isEqualTo(shipment.getId());
+		assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+		assertThat(response.cutoffDate()).isEqualTo(order.getCutoffDate());
 	}
 
 	@Test

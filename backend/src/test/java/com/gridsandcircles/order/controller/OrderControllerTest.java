@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -38,7 +39,7 @@ class OrderControllerTest {
 
 	private static final String VALID_BODY = """
 		{"email":"customer@example.com","address":"서울시 강남구 테헤란로 1","postcode":"06236",
-		 "items":[{"productId":1,"quantity":2}]}
+		"items":[{"productId":1,"quantity":2}]}
 		""";
 
 	@Autowired
@@ -54,8 +55,8 @@ class OrderControllerTest {
 	@Test
 	@DisplayName("POST /api/v1/orders - 주문을 생성하면 201과 주문 정보를 반환한다")
 	void create() throws Exception {
-		given(orderService.create(any())).willReturn(new OrderCreateResponse(
-			101, "customer@example.com", 10000, OrderStatus.PENDING, null, null, LocalDateTime.of(2026, 11, 30, 13, 0)));
+		given(orderService.create(any())).willReturn(new OrderCreateResponse(101, "customer@example.com", 10000,
+			OrderStatus.PENDING, null, LocalDate.of(2026, 11, 30), LocalDateTime.of(2026, 11, 30, 13, 0)));
 
 		postOrder(VALID_BODY)
 			.andExpect(status().isCreated())
@@ -66,7 +67,7 @@ class OrderControllerTest {
 			.andExpect(jsonPath("$.content.totalPrice").value(10000))
 			.andExpect(jsonPath("$.content.status").value("PENDING"))
 			.andExpect(jsonPath("$.content.shipmentId").value(nullValue()))
-			.andExpect(jsonPath("$.content.cutoffDate").value(nullValue()))
+			.andExpect(jsonPath("$.content.cutoffDate").value("2026-11-30"))
 			.andExpect(jsonPath("$.content.createdAt").exists());
 	}
 
@@ -76,7 +77,8 @@ class OrderControllerTest {
 		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[null]}",
 		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"quantity\":1}]}",
 		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1}]}",
-		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1,\"quantity\":1.5}]}"
+		"{\"email\":\"a@b.com\",\"address\":\"주소\",\"postcode\":\"06236\","
+			+ "\"items\":[{\"productId\":1,\"quantity\":1.5}]}"
 	})
 	@DisplayName("POST /api/v1/orders - 상품 목록이나 상품 ID·수량이 없거나 수량이 소수면 400과 40001을 반환한다")
 	void createWithMissingItems(String body) throws Exception {
@@ -102,7 +104,8 @@ class OrderControllerTest {
 	void getOrder() throws Exception {
 		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 30, 13, 0);
 		given(orderService.getOrder(101)).willReturn(new OrderResponse(
-			101, "customer@example.com", "서울시 강남구 테헤란로 1", "06236", OrderStatus.PENDING, 10000, null, null,
+			101, "customer@example.com", "서울시 강남구 테헤란로 1", "06236", OrderStatus.CONFIRMED, 10000, 7,
+			LocalDate.of(2026, 11, 30),
 			List.of(new OrderResponse.Item(1, "Columbia Nariño", 2, 5000)), createdAt, createdAt));
 
 		mockMvc.perform(get("/api/v1/orders/101"))
@@ -111,10 +114,10 @@ class OrderControllerTest {
 			.andExpect(jsonPath("$.content.orderId").value(101))
 			.andExpect(jsonPath("$.content.address").value("서울시 강남구 테헤란로 1"))
 			.andExpect(jsonPath("$.content.postcode").value("06236"))
-			.andExpect(jsonPath("$.content.status").value("PENDING"))
+			.andExpect(jsonPath("$.content.status").value("CONFIRMED"))
 			.andExpect(jsonPath("$.content.totalPrice").value(10000))
-			.andExpect(jsonPath("$.content.shipmentId").value(nullValue()))
-			.andExpect(jsonPath("$.content.cutoffDate").value(nullValue()))
+			.andExpect(jsonPath("$.content.shipmentId").value(7))
+			.andExpect(jsonPath("$.content.cutoffDate").value("2026-11-30"))
 			.andExpect(jsonPath("$.content.items[0].productId").value(1))
 			.andExpect(jsonPath("$.content.items[0].productName").value("Columbia Nariño"))
 			.andExpect(jsonPath("$.content.items[0].quantity").value(2))
