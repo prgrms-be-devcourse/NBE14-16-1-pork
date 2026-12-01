@@ -46,6 +46,7 @@ public class Order extends BaseTimeEntity {
 	static final int MAX_POSTCODE_LENGTH = 30;
 
 	private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+	private static final Pattern POSTCODE_PATTERN = Pattern.compile("^\\d{5}$");
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -89,7 +90,7 @@ public class Order extends BaseTimeEntity {
 	public static Order create(String email, String address, String postcode, List<OrderLine> orderLines) {
 		validateEmail(email);
 		validateRequiredText(address, MAX_ADDRESS_LENGTH, "주소");
-		validateRequiredText(postcode, MAX_POSTCODE_LENGTH, "우편번호");
+		validatePostcode(postcode);
 		validateOrderLines(orderLines);
 
 		Order order = new Order(email, address, postcode);
@@ -150,6 +151,12 @@ public class Order extends BaseTimeEntity {
 	private static void validateEmail(String email) {
 		if (email == null || email.length() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matcher(email).matches()) {
 			throw new BusinessException(ErrorCode.INVALID_EMAIL);
+		}
+	}
+
+	private static void validatePostcode(String postcode) {
+		if (postcode == null || !POSTCODE_PATTERN.matcher(postcode).matches()) {
+			throw new BusinessException(ErrorCode.INVALID_REQUEST, "우편번호는 5자리 숫자여야 합니다.");
 		}
 	}
 
