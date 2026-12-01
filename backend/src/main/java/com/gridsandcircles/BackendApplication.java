@@ -1,5 +1,6 @@
 package com.gridsandcircles;
 
+import java.time.ZoneId;
 import java.util.TimeZone;
 
 import org.springframework.boot.SpringApplication;
@@ -10,7 +11,7 @@ import jakarta.annotation.PostConstruct;
 @SpringBootApplication
 public class BackendApplication {
 
-	private static final String DEFAULT_TIME_ZONE = "Asia/Seoul";
+	public static final ZoneId TIME_ZONE = ZoneId.of("Asia/Seoul");
 
 	public static void main(String[] args) {
 		SpringApplication.run(BackendApplication.class, args);
@@ -21,7 +22,7 @@ public class BackendApplication {
 	 */
 	@PostConstruct
 	public void setDefaultTimeZone() {
-		TimeZone.setDefault(TimeZone.getTimeZone(DEFAULT_TIME_ZONE));
+		TimeZone.setDefault(TimeZone.getTimeZone(TIME_ZONE));
 	}
 
 }
