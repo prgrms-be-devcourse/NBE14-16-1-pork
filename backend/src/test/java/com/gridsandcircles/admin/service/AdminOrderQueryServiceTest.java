@@ -31,6 +31,7 @@ import org.springframework.test.context.ActiveProfiles;
 import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
 import com.gridsandcircles.admin.dto.AdminOrderResponse;
+import com.gridsandcircles.admin.dto.AdminOrderSearchCondition;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.entity.Order;
@@ -113,13 +114,35 @@ class AdminOrderQueryServiceTest {
 		return orders.stream().map(Order::getId).sorted(Comparator.reverseOrder()).toList();
 	}
 
+	private AdminOrderPageResponse getOrders(int page) {
+		return adminOrderQueryService.getOrders(page, new AdminOrderSearchCondition(null, null, null, null));
+	}
+
+	private List<Integer> searchIds(AdminOrderSearchCondition condition) {
+		return adminOrderQueryService.getOrders(1, condition).orders().stream()
+			.map(AdminOrderResponse::orderId)
+			.toList();
+	}
+
+	private static AdminOrderSearchCondition keyword(String keyword) {
+		return new AdminOrderSearchCondition(keyword, null, null, null);
+	}
+
+	private Shipment confirmShipment(Order order) {
+		Shipment shipment = shipmentRepository.save(Shipment.builder()
+			.email(order.getEmail()).address(order.getAddress()).postcode(order.getPostcode())
+			.cutoffDate(order.getCutoffDate()).build());
+		order.confirmShipment(shipment, order.getCutoffDate().atTime(14, 0));
+		return shipment;
+	}
+
 	@Test
 	@DisplayName("최신 주문부터 10건씩 조회하고 페이지 정보를 함께 반환한다")
 	void getOrdersLatestFirst() {
 		List<Integer> expectedIds = idsDescending(saveOrders(12));
 
-		AdminOrderPageResponse first = adminOrderQueryService.getOrders(1);
-		AdminOrderPageResponse second = adminOrderQueryService.getOrders(2);
+		AdminOrderPageResponse first = getOrders(1);
+		AdminOrderPageResponse second = getOrders(2);
 
 		assertThat(first.orders()).extracting(AdminOrderResponse::orderId)
 			.containsExactlyElementsOf(expectedIds.subList(0, 10));
@@ -141,7 +164,7 @@ class AdminOrderQueryServiceTest {
 		Order secondAtTen = saveOrderAt(2, ten);
 		flushAndClear();
 
-		AdminOrderPageResponse response = adminOrderQueryService.getOrders(1);
+		AdminOrderPageResponse response = getOrders(1);
 
 		assertThat(response.orders()).extracting(AdminOrderResponse::orderId)
 			.containsExactly(secondAtTen.getId(), firstAtTen.getId(), atNine.getId());
@@ -154,7 +177,7 @@ class AdminOrderQueryServiceTest {
 		productRepository.findById(products.get(0).getId()).orElseThrow().delete();
 		flushAndClear();
 
-		AdminOrderResponse order = adminOrderQueryService.getOrders(1).orders().get(0);
+		AdminOrderResponse order = getOrders(1).orders().get(0);
 
 		assertThat(order.items())
 			.extracting(AdminOrderResponse.Item::productName, AdminOrderResponse.Item::quantity)
@@ -166,7 +189,7 @@ class AdminOrderQueryServiceTest {
 	void getOrdersBeyondLastPage() {
 		saveOrders(3);
 
-		AdminOrderPageResponse response = adminOrderQueryService.getOrders(5);
+		AdminOrderPageResponse response = getOrders(5);
 
 		assertThat(response.orders()).isEmpty();
 		assertThat(response)
@@ -178,7 +201,7 @@ class AdminOrderQueryServiceTest {
 	@Test
 	@DisplayName("페이지가 1보다 작으면 40006 예외가 발생한다")
 	void getOrdersWithPageBelowOne() {
-		assertThatThrownBy(() -> adminOrderQueryService.getOrders(0))
+		assertThatThrownBy(() -> getOrders(0))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_PAGE_REQUEST);
@@ -187,9 +210,9 @@ class AdminOrderQueryServiceTest {
 	@Test
 	@DisplayName("조회할 수 있는 가장 큰 페이지까지는 빈 목록을 반환하고, 그보다 크면 40006 예외가 발생한다")
 	void getOrdersWithTooLargePage() {
-		assertThat(adminOrderQueryService.getOrders(AdminOrderQueryService.MAX_PAGE).orders()).isEmpty();
+		assertThat(getOrders(AdminOrderQueryService.MAX_PAGE).orders()).isEmpty();
 
-		assertThatThrownBy(() -> adminOrderQueryService.getOrders(AdminOrderQueryService.MAX_PAGE + 1))
+		assertThatThrownBy(() -> getOrders(AdminOrderQueryService.MAX_PAGE + 1))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.INVALID_PAGE_REQUEST);
@@ -202,7 +225,7 @@ class AdminOrderQueryServiceTest {
 		Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
 		statistics.clear();
 
-		AdminOrderPageResponse response = adminOrderQueryService.getOrders(1);
+		AdminOrderPageResponse response = getOrders(1);
 
 		assertThat(response.orders()).hasSize(10)
 			.allSatisfy(order -> assertThat(order.items()).hasSize(2));
@@ -234,18 +257,19 @@ class AdminOrderQueryServiceTest {
 	}
 
 	@Test
-	@DisplayName("배송으로 집계된 주문의 상세는 배송 번호와 배송 완료 상태를 보여 준다")
-	void getOrderDetailWithShipment() {
+	@DisplayName("배송으로 집계된 주문은 목록과 상세에서 배송 번호와 배송 완료 상태를 보여 준다")
+	void getOrderWithShipment() {
 		Order saved = saveOrderAt(0, LocalDateTime.of(2026, 11, 30, 10, 0));
-		Shipment shipment = shipmentRepository.save(Shipment.builder()
-			.email(saved.getEmail()).address(saved.getAddress()).postcode(saved.getPostcode())
-			.cutoffDate(saved.getCutoffDate()).build());
-		saved.confirmShipment(shipment, LocalDateTime.of(2026, 11, 30, 14, 0));
+		Shipment shipment = confirmShipment(saved);
 		flushAndClear();
 
-		AdminOrderDetailResponse response = adminOrderQueryService.getOrder(saved.getId());
+		AdminOrderResponse listed = getOrders(1).orders().get(0);
+		AdminOrderDetailResponse detail = adminOrderQueryService.getOrder(saved.getId());
 
-		assertThat(response)
+		assertThat(listed)
+			.extracting(AdminOrderResponse::shipmentId, AdminOrderResponse::status)
+			.containsExactly(shipment.getId(), OrderStatus.CONFIRMED);
+		assertThat(detail)
 			.extracting(AdminOrderDetailResponse::shipmentId, AdminOrderDetailResponse::status)
 			.containsExactly(shipment.getId(), OrderStatus.CONFIRMED);
 	}
@@ -257,6 +281,80 @@ class AdminOrderQueryServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("검색어가 이메일 일부와 맞으면 대소문자와 상관없이 찾는다")
+	void searchByEmail() {
+		List<Order> saved = saveOrders(3);
+
+		assertThat(searchIds(keyword("CUSTOMER1@"))).containsExactly(saved.get(1).getId());
+	}
+
+	@Test
+	@DisplayName("검색어가 상품명 일부와 맞으면 찾고, 여러 상품이 맞아도 주문은 한 번만 나온다")
+	void searchByProductName() {
+		List<Order> saved = saveOrders(4);
+
+		assertThat(searchIds(keyword("brazil")))
+			.containsExactly(saved.get(1).getId(), saved.get(0).getId());
+		AdminOrderPageResponse allMatched = adminOrderQueryService.getOrders(1, keyword("i"));
+		assertThat(allMatched.orders()).hasSize(4);
+		assertThat(allMatched.totalElements()).isEqualTo(4);
+	}
+
+	@Test
+	@DisplayName("검색어가 숫자면 주문번호가 같은 주문도 찾는다")
+	void searchByOrderId() {
+		Order target = saveOrders(3).get(2);
+
+		assertThat(searchIds(keyword(String.valueOf(target.getId())))).contains(target.getId());
+		assertThat(searchIds(keyword("#" + target.getId()))).contains(target.getId());
+	}
+
+	@Test
+	@DisplayName("검색어의 %와 _는 글자 그대로 찾는다")
+	void searchKeywordWithLikeWildcards() {
+		saveOrders(3);
+		Product percentProduct = saveProduct("100% Arabica", 9000);
+		Order percentOrder = orderRepository.save(Order.create(
+			"percent@example.com", "서울시 강남구 테헤란로 9", "06236", List.of(new OrderLine(percentProduct, 1))));
+		flushAndClear();
+
+		assertThat(searchIds(keyword("%"))).containsExactly(percentOrder.getId());
+		assertThat(searchIds(keyword("_"))).isEmpty();
+	}
+
+	@Test
+	@DisplayName("상태로 거르고, 검색어와 함께 쓰면 둘 다 맞는 주문만 찾는다")
+	void searchByStatus() {
+		Order pending = saveOrderAt(0, LocalDateTime.of(2026, 11, 30, 10, 0));
+		Order confirmed = saveOrderAt(1, LocalDateTime.of(2026, 11, 30, 11, 0));
+		confirmShipment(confirmed);
+		flushAndClear();
+
+		assertThat(searchIds(new AdminOrderSearchCondition(null, OrderStatus.CONFIRMED, null, null)))
+			.containsExactly(confirmed.getId());
+		assertThat(searchIds(new AdminOrderSearchCondition("brazil", OrderStatus.PENDING, null, null)))
+			.containsExactly(pending.getId());
+	}
+
+	@Test
+	@DisplayName("주문일 범위는 시작일 0시부터 종료일 끝까지 포함하고, 한쪽만 주면 그쪽만 제한한다")
+	void searchByCreatedDate() {
+		Order dayBefore = saveOrderAt(0, LocalDateTime.of(2026, 11, 29, 23, 59));
+		Order startOfDay = saveOrderAt(1, LocalDateTime.of(2026, 11, 30, 0, 0));
+		Order endOfDay = saveOrderAt(2, LocalDateTime.of(2026, 11, 30, 23, 59, 59));
+		Order dayAfter = saveOrderAt(3, LocalDateTime.of(2026, 12, 1, 0, 0));
+		flushAndClear();
+		LocalDate day = LocalDate.of(2026, 11, 30);
+
+		assertThat(searchIds(new AdminOrderSearchCondition(null, null, day, day)))
+			.containsExactly(endOfDay.getId(), startOfDay.getId());
+		assertThat(searchIds(new AdminOrderSearchCondition(null, null, day, null)))
+			.containsExactly(dayAfter.getId(), endOfDay.getId(), startOfDay.getId());
+		assertThat(searchIds(new AdminOrderSearchCondition(null, null, null, day)))
+			.containsExactly(endOfDay.getId(), startOfDay.getId(), dayBefore.getId());
 	}
 
 	@TestConfiguration(proxyBeanMethods = false)

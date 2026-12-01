@@ -6,6 +6,7 @@ import java.util.List;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderItem;
 import com.gridsandcircles.order.entity.OrderStatus;
+import com.gridsandcircles.shipment.entity.Shipment;
 
 public record AdminOrderResponse(
 	Integer orderId,
@@ -15,10 +16,12 @@ public record AdminOrderResponse(
 	int totalPrice,
 	String address,
 	String postcode,
-	OrderStatus status
+	OrderStatus status,
+	Integer shipmentId
 ) {
 
 	public static AdminOrderResponse from(Order order) {
+		Shipment shipment = order.getShipment();
 		return new AdminOrderResponse(
 			order.getId(),
 			order.getCreatedAt(),
@@ -27,7 +30,8 @@ public record AdminOrderResponse(
 			order.getTotalPrice(),
 			order.getAddress(),
 			order.getPostcode(),
-			order.getStatus()
+			order.getStatus(),
+			shipment == null ? null : shipment.getId()
 		);
 	}
 

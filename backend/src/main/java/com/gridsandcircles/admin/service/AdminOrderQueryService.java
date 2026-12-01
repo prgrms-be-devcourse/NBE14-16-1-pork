@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
+import com.gridsandcircles.admin.dto.AdminOrderSearchCondition;
+import com.gridsandcircles.admin.repository.AdminOrderRepository;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.entity.Order;
@@ -25,10 +27,17 @@ public class AdminOrderQueryService {
 	private static final Sort LATEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
 	private final OrderRepository orderRepository;
+	private final AdminOrderRepository adminOrderRepository;
 
-	public AdminOrderPageResponse getOrders(int page) {
+	public AdminOrderPageResponse getOrders(int page, AdminOrderSearchCondition condition) {
 		validatePage(page);
-		Page<Order> orderPage = orderRepository.findAll(PageRequest.of(page - 1, PAGE_SIZE, LATEST_FIRST));
+		Page<Order> orderPage = adminOrderRepository.search(
+			condition.keywordPattern(),
+			condition.keywordAsOrderId(),
+			condition.status(),
+			condition.createdFrom(),
+			condition.createdBefore(),
+			PageRequest.of(page - 1, PAGE_SIZE, LATEST_FIRST));
 		return AdminOrderPageResponse.from(orderPage);
 	}
 
