@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
 
@@ -72,5 +74,23 @@ class KstLocalDateTimeJsonTest {
 	@DisplayName("형식이 틀리면 InvalidFormatException이 발생한다")
 	void readInvalid() {
 		assertThatThrownBy(() -> read("2026/11/30 13:00")).isInstanceOf(InvalidFormatException.class);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"2026-02-30T13:00:00+09:00",
+		"2026-02-29T13:00:00",
+		"2026-04-31T13:00:00",
+		"2026-11-26T24:00:00"
+	})
+	@DisplayName("존재하지 않는 날짜·시간은 보정하지 않고 InvalidFormatException이 발생한다")
+	void readNonExistentDateTime(String value) {
+		assertThatThrownBy(() -> read(value)).isInstanceOf(InvalidFormatException.class);
+	}
+
+	@Test
+	@DisplayName("윤년의 2월 29일은 그대로 읽는다")
+	void readLeapDay() {
+		assertThat(read("2028-02-29T13:00:00+09:00")).isEqualTo(LocalDateTime.of(2028, 2, 29, 13, 0));
 	}
 }
