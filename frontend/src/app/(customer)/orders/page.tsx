@@ -6,6 +6,8 @@ import { formatMonthDayTime, formatPrice } from '@/lib/format';
 import { getOrders, type OrderHistory, type OrderStatus } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
+import { OrderHistoryErrorBoundary } from './_components/order-history-error-boundary';
+
 const INVALID_EMAIL_CODE = 40002;
 
 const STATUS_BADGE: Record<OrderStatus, { label: string; className: string }> = {
@@ -32,15 +34,16 @@ function OrderSearch({ email }: { email: string }) {
 		<>
 			<EmailForm email={email} />
 			{email && (
-				<Suspense
-					key={email}
-					fallback={
-						<p className='text-center text-body-medium text-text-secondary'>
-							주문 내역을 불러오는 중…
-						</p>
-					}>
-					<OrderHistoryList email={email} />
-				</Suspense>
+				<OrderHistoryErrorBoundary key={email}>
+					<Suspense
+						fallback={
+							<p className='text-center text-body-medium text-text-secondary'>
+								주문 내역을 불러오는 중…
+							</p>
+						}>
+						<OrderHistoryList email={email} />
+					</Suspense>
+				</OrderHistoryErrorBoundary>
 			)}
 		</>
 	);
