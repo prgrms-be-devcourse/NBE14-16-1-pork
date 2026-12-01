@@ -6,6 +6,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
@@ -29,6 +30,12 @@ public class AdminOrderQueryService {
 		validatePage(page);
 		Page<Order> orderPage = orderRepository.findAll(PageRequest.of(page - 1, PAGE_SIZE, LATEST_FIRST));
 		return AdminOrderPageResponse.from(orderPage);
+	}
+
+	public AdminOrderDetailResponse getOrder(Integer orderId) {
+		Order order = orderRepository.findById(orderId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+		return AdminOrderDetailResponse.from(order);
 	}
 
 	private static void validatePage(int page) {
