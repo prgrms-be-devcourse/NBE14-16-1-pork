@@ -22,8 +22,8 @@ public record OrderCreateResponse(
 			order.getEmail(),
 			order.getTotalPrice(),
 			order.getStatus(),
-			null,
-			null,
+			order.getShipment() == null ? null : order.getShipment().getId(),
+			order.getCutoffDate(),
 			order.getCreatedAt()
 		);
 	}
