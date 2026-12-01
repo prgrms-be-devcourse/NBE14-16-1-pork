@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 
+import { OrderForm } from './_components/order-form';
 import { ProductList, ProductListSkeleton } from './_components/product-list';
 import { ProductListErrorBoundary } from './_components/product-list-error-boundary';
 
@@ -22,7 +23,7 @@ export default function CustomerHomePage() {
 					</Suspense>
 				</ProductListErrorBoundary>
 			</section>
-			{/* 주문서: 주문 담당 작업 영역. useCart()로 담은 상품을 읽는다 */}
+			<OrderForm />
 		</div>
 	);
 }
