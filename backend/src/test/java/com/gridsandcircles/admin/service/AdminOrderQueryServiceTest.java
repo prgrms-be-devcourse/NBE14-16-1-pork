@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
@@ -27,15 +28,19 @@ import org.springframework.data.auditing.DateTimeProvider;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
 import com.gridsandcircles.admin.dto.AdminOrderResponse;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
+import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
+import com.gridsandcircles.shipment.entity.Shipment;
+import com.gridsandcircles.shipment.repository.ShipmentRepository;
 
 import jakarta.persistence.EntityManagerFactory;
 
@@ -52,6 +57,9 @@ class AdminOrderQueryServiceTest {
 
 	@Autowired
 	private ProductRepository productRepository;
+
+	@Autowired
+	private ShipmentRepository shipmentRepository;
 
 	@Autowired
 	private TestEntityManager entityManager;
@@ -199,6 +207,56 @@ class AdminOrderQueryServiceTest {
 		assertThat(response.orders()).hasSize(10)
 			.allSatisfy(order -> assertThat(order.items()).hasSize(2));
 		assertThat(statistics.getPrepareStatementCount()).isEqualTo(4);
+	}
+
+	@Test
+	@DisplayName("주문 상세는 주문 상품의 상품 번호, 상품명, 수량, 주문 단가를 보여 주고 삭제된 상품도 포함한다")
+	void getOrderDetail() {
+		Order saved = saveOrderAt(0, LocalDateTime.of(2026, 11, 30, 10, 0));
+		flushAndClear();
+		productRepository.findById(products.get(0).getId()).orElseThrow().delete();
+		flushAndClear();
+
+		AdminOrderDetailResponse response = adminOrderQueryService.getOrder(saved.getId());
+
+		assertThat(response)
+			.extracting(AdminOrderDetailResponse::orderId, AdminOrderDetailResponse::email,
+				AdminOrderDetailResponse::status, AdminOrderDetailResponse::totalPrice,
+				AdminOrderDetailResponse::shipmentId, AdminOrderDetailResponse::cutoffDate)
+			.containsExactly(saved.getId(), "customer0@example.com",
+				OrderStatus.PENDING, 17000, null, LocalDate.of(2026, 11, 30));
+		assertThat(response.items())
+			.extracting(AdminOrderDetailResponse.Item::productId, AdminOrderDetailResponse.Item::productName,
+				AdminOrderDetailResponse.Item::quantity, AdminOrderDetailResponse.Item::unitPrice)
+			.containsExactlyInAnyOrder(
+				tuple(products.get(0).getId(), "Columbia Nariño", 1, 5000),
+				tuple(products.get(1).getId(), "Brazil Serra", 2, 6000));
+	}
+
+	@Test
+	@DisplayName("배송으로 집계된 주문의 상세는 배송 번호와 배송 완료 상태를 보여 준다")
+	void getOrderDetailWithShipment() {
+		Order saved = saveOrderAt(0, LocalDateTime.of(2026, 11, 30, 10, 0));
+		Shipment shipment = shipmentRepository.save(Shipment.builder()
+			.email(saved.getEmail()).address(saved.getAddress()).postcode(saved.getPostcode())
+			.cutoffDate(saved.getCutoffDate()).build());
+		saved.confirmShipment(shipment, LocalDateTime.of(2026, 11, 30, 14, 0));
+		flushAndClear();
+
+		AdminOrderDetailResponse response = adminOrderQueryService.getOrder(saved.getId());
+
+		assertThat(response)
+			.extracting(AdminOrderDetailResponse::shipmentId, AdminOrderDetailResponse::status)
+			.containsExactly(shipment.getId(), OrderStatus.CONFIRMED);
+	}
+
+	@Test
+	@DisplayName("없는 주문의 상세를 조회하면 40402 예외가 발생한다")
+	void getOrderDetailNotFound() {
+		assertThatThrownBy(() -> adminOrderQueryService.getOrder(999))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.ORDER_NOT_FOUND);
 	}
 
 	@TestConfiguration(proxyBeanMethods = false)
