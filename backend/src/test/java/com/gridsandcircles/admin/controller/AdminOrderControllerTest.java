@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.gridsandcircles.admin.dto.AdminOrderDetailResponse;
 import com.gridsandcircles.admin.dto.AdminOrderPageResponse;
 import com.gridsandcircles.admin.dto.AdminOrderResponse;
+import com.gridsandcircles.admin.dto.AdminOrderSearchCondition;
 import com.gridsandcircles.admin.service.AdminOrderQueryService;
 import com.gridsandcircles.order.entity.OrderStatus;
 
@@ -44,8 +45,8 @@ class AdminOrderControllerTest {
 		AdminOrderResponse order = new AdminOrderResponse(
 			1006, LocalDateTime.of(2026, 11, 30, 15, 20), "a@email.com",
 			List.of(new AdminOrderResponse.Item("Columbia Nariño", 2)),
-			10000, "서울시 강남구 테헤란로 1", "06236", OrderStatus.PENDING);
-		given(adminOrderQueryService.getOrders(1))
+			10000, "서울시 강남구 테헤란로 1", "06236", OrderStatus.CONFIRMED, 210);
+		given(adminOrderQueryService.getOrders(1, new AdminOrderSearchCondition(null, null, null, null)))
 			.willReturn(new AdminOrderPageResponse(List.of(order), 1, 10, 11, 2));
 
 		mockMvc.perform(get("/api/v1/admin/orders"))
@@ -64,7 +65,8 @@ class AdminOrderControllerTest {
 			.andExpect(jsonPath("$.content.orders[0].totalPrice").value(10000))
 			.andExpect(jsonPath("$.content.orders[0].address").value("서울시 강남구 테헤란로 1"))
 			.andExpect(jsonPath("$.content.orders[0].postcode").value("06236"))
-			.andExpect(jsonPath("$.content.orders[0].status").value("PENDING"));
+			.andExpect(jsonPath("$.content.orders[0].status").value("CONFIRMED"))
+			.andExpect(jsonPath("$.content.orders[0].shipmentId").value(210));
 	}
 
 	@Test
@@ -74,7 +76,37 @@ class AdminOrderControllerTest {
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40001));
 
-		verify(adminOrderQueryService, never()).getOrders(anyInt());
+		verify(adminOrderQueryService, never()).getOrders(anyInt(), any());
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/admin/orders - 검색어·상태·주문일을 검색 조건으로 넘긴다")
+	void getOrdersWithSearchCondition() throws Exception {
+		AdminOrderSearchCondition condition = new AdminOrderSearchCondition(
+			"kim", OrderStatus.CONFIRMED, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
+		given(adminOrderQueryService.getOrders(2, condition))
+			.willReturn(new AdminOrderPageResponse(List.of(), 2, 10, 0, 0));
+
+		mockMvc.perform(get("/api/v1/admin/orders")
+				.param("page", "2")
+				.param("keyword", "kim")
+				.param("status", "CONFIRMED")
+				.param("startDate", "2026-11-01")
+				.param("endDate", "2026-11-30"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.page").value(2));
+
+		verify(adminOrderQueryService).getOrders(2, condition);
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/admin/orders?status=DONE - 상태 값이 잘못되면 400과 40007을 반환한다")
+	void getOrdersWithInvalidStatus() throws Exception {
+		mockMvc.perform(get("/api/v1/admin/orders").param("status", "DONE"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40007));
+
+		verify(adminOrderQueryService, never()).getOrders(anyInt(), any());
 	}
 
 	@Test
