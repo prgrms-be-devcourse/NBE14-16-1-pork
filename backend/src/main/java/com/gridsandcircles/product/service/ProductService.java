@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
+import com.gridsandcircles.product.dto.AdminProductResponse;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
 import com.gridsandcircles.product.dto.ProductUpdateRequest;
@@ -35,6 +36,19 @@ public class ProductService {
 		Product product = productRepository.findByIdAndIsDeletedFalse(productId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 		return ProductResponse.from(product);
+	}
+
+	/**
+	 * 관리자용 상품 목록을 등록 순(id 오름차순)으로 반환한다.
+	 * isDeleted가 null이면 삭제된 상품을 포함한 전체, true면 삭제된 상품만, false면 판매 중인 상품만 반환한다.
+	 */
+	public List<AdminProductResponse> getAdminProducts(Boolean isDeleted) {
+		List<Product> products = (isDeleted == null)
+			? productRepository.findAllByOrderByIdAsc()
+			: productRepository.findAllByIsDeletedOrderByIdAsc(isDeleted);
+		return products.stream()
+			.map(AdminProductResponse::from)
+			.toList();
 	}
 
 	@Transactional

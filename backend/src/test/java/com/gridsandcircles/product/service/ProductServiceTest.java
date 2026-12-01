@@ -3,6 +3,7 @@ package com.gridsandcircles.product.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -13,6 +14,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -20,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
+import com.gridsandcircles.product.dto.AdminProductResponse;
 import com.gridsandcircles.product.dto.ProductCreateRequest;
 import com.gridsandcircles.product.dto.ProductResponse;
 import com.gridsandcircles.product.dto.ProductUpdateRequest;
@@ -60,6 +64,39 @@ class ProductServiceTest {
 			new ProductResponse(1, "Columbia Nariño", 5000, "Columbia Nariño 설명", "https://example.com/1.png"),
 			new ProductResponse(2, "Brazil Serra", 6000, "Brazil Serra 설명", "https://example.com/2.png")
 		);
+	}
+
+	@Test
+	@DisplayName("관리자 상품 목록은 삭제된 상품을 포함하고 삭제 여부를 함께 반환한다")
+	void getAdminProducts() {
+		Product active = createProduct(1, "Columbia Nariño", 5000);
+		Product deleted = createProduct(2, "Brazil Serra", 6000);
+		deleted.delete();
+		given(productRepository.findAllByOrderByIdAsc()).willReturn(List.of(active, deleted));
+
+		List<AdminProductResponse> responses = productService.getAdminProducts(null);
+
+		assertThat(responses).extracting(AdminProductResponse::productId).containsExactly(1, 2);
+		assertThat(responses).extracting(AdminProductResponse::isDeleted).containsExactly(false, true);
+		assertThat(responses.get(0).name()).isEqualTo("Columbia Nariño");
+		assertThat(responses.get(0).price()).isEqualTo(5000);
+		then(productRepository).should(never()).findAllByIsDeletedOrderByIdAsc(anyBoolean());
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	@DisplayName("관리자 상품 목록에 삭제 여부를 주면 해당 조건으로만 조회한다")
+	void getAdminProductsFilteredByIsDeleted(boolean isDeleted) {
+		Product product = createProduct(1, "Columbia Nariño", 5000);
+		if (isDeleted) {
+			product.delete();
+		}
+		given(productRepository.findAllByIsDeletedOrderByIdAsc(isDeleted)).willReturn(List.of(product));
+
+		List<AdminProductResponse> responses = productService.getAdminProducts(isDeleted);
+
+		assertThat(responses).extracting(AdminProductResponse::isDeleted).containsExactly(isDeleted);
+		then(productRepository).should(never()).findAllByOrderByIdAsc();
 	}
 
 	@Test
