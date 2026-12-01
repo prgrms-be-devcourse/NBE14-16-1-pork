@@ -12,3 +12,8 @@ export type Product = {
 export function getProducts() {
 	return api<Product[]>('/products');
 }
+
+// 판매 중인 상품 하나. 없거나 삭제된 상품이면 40401
+export function getProduct(productId: number) {
+	return api<Product>(`/products/${productId}`);
+}
