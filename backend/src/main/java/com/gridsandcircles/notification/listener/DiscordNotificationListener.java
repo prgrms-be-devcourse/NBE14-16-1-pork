@@ -100,6 +100,10 @@ public class DiscordNotificationListener {
 		int at = email.indexOf('@');
 		String local = email.substring(0, at);
 		String visible = local.substring(0, Math.min(2, local.length()));
-		return visible + "***" + email.substring(at);
+		return escapeMarkdown(visible + "***" + email.substring(at));
+	}
+
+	private static String escapeMarkdown(String text) {
+		return text.replaceAll("([\\\\*_~`|>])", "\\\\$1");
 	}
 }
