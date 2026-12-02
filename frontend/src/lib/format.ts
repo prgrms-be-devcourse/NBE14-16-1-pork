@@ -17,6 +17,22 @@ export function formatCount(count: number) {
 	return `${count.toLocaleString('ko-KR')}건`;
 }
 
+export function formatFullDate(date: string) {
+	const [year, month, day] = date.split('-').map(Number);
+	return `${year}년 ${month}월 ${day}일`;
+}
+
+export function formatTime(hour: number, minute: number) {
+	const period = hour < 12 ? '오전' : '오후';
+	const displayHour = hour % 12 === 0 ? 12 : hour % 12;
+	return minute === 0 ? `${period} ${displayHour}시` : `${period} ${displayHour}시 ${minute}분`;
+}
+
+export function formatFullDateTime(dateTime: string) {
+	const [hour, minute] = dateTime.slice(11, 16).split(':').map(Number);
+	return `${formatFullDate(dateTime.slice(0, 10))} ${formatTime(hour, minute)}`;
+}
+
 export function formatMonthDayTime(dateTime: string) {
 	return `${dateTime.slice(5, 10)} ${dateTime.slice(11, 16)}`;
 }

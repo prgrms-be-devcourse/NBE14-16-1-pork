@@ -3,19 +3,19 @@ import type { ReactNode } from 'react';
 import {
 	getAdminOrders,
 	hasSearchCondition,
-	ORDER_STATUS_LABELS,
 	PAGE_SIZE,
 	toSearchQuery,
 	type AdminOrder,
 	type AdminOrderSearch,
-	type OrderStatus,
 } from '@/lib/admin-orders';
 import { formatCount, formatMonthDayTime, formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+import { OrderNumberButton, OrderRowFrame } from './order-detail-trigger';
 import { TABLE_FRAME_HEIGHT_CLASS, TABLE_FRAME_STYLE } from './order-layout';
 import { OrderEmptyState, type EmptyReason } from './order-empty-state';
 import { OrderPagination, OrderPaginationSkeleton } from './order-pagination';
+import { OrderStatusBadge } from './order-status-badge';
 
 const COLUMNS = [
 	{ label: '주문번호', width: 'w-[90px]' },
@@ -31,12 +31,6 @@ const COLUMNS = [
 const HEAD_CELL_CLASS =
 	'h-(--table-head-height) px-sm text-left text-body-medium font-regular text-text-secondary first:pl-md last:pr-md';
 const CELL_CLASS = 'h-(--table-row-height) px-sm text-body-medium first:pl-md last:pr-md';
-
-const BADGE_CLASS: Record<OrderStatus, string> = {
-	PENDING: 'border-bg-inverse bg-bg-inverse text-text-inverse',
-	CONFIRMED: 'border-border-strong text-text-primary',
-	CANCELED: 'border-dashed border-border-disabled text-text-secondary',
-};
 
 function TableColumns() {
 	return (
@@ -62,18 +56,6 @@ function TableHead() {
 	);
 }
 
-function StatusBadge({ status }: { status: OrderStatus }) {
-	return (
-		<span
-			className={cn(
-				'inline-flex w-[72px] items-center justify-center rounded-full border py-0.5 text-label-badge',
-				BADGE_CLASS[status]
-			)}>
-			{ORDER_STATUS_LABELS[status]}
-		</span>
-	);
-}
-
 function summarizeItems(items: AdminOrder['items']) {
 	const [first, ...rest] = items;
 	if (first === undefined) return '-';
@@ -89,8 +71,10 @@ function OrderRow({ order }: { order: AdminOrder }) {
 	const destination = `${address} · ${postcode}`;
 
 	return (
-		<tr className='border-b border-border-subtle last:border-b-0'>
-			<td className={cn(CELL_CLASS, 'tabular-nums')}>#{orderId}</td>
+		<OrderRowFrame orderId={orderId}>
+			<td className={CELL_CLASS}>
+				<OrderNumberButton orderId={orderId} />
+			</td>
 			<td className={cn(CELL_CLASS, 'tabular-nums')}>{formatMonthDayTime(createdAt)}</td>
 			<td className={CELL_CLASS}>
 				<p className='truncate' title={email}>
@@ -109,12 +93,12 @@ function OrderRow({ order }: { order: AdminOrder }) {
 				</p>
 			</td>
 			<td className={CELL_CLASS}>
-				<StatusBadge status={status} />
+				<OrderStatusBadge status={status} />
 			</td>
 			<td className={cn(CELL_CLASS, 'tabular-nums')}>
 				{shipmentId === null ? '-' : `#S-${shipmentId}`}
 			</td>
-		</tr>
+		</OrderRowFrame>
 	);
 }
 
