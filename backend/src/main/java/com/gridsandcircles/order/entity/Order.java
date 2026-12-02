@@ -4,10 +4,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -31,6 +34,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -76,6 +80,11 @@ public class Order extends BaseTimeEntity {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "shipment_id")
 	private Shipment shipment;
+
+	@Version
+	@ColumnDefault("0")
+	@Column(nullable = false)
+	private long version;
 
 	@OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<OrderItem> orderItems = new ArrayList<>();
@@ -127,6 +136,67 @@ public class Order extends BaseTimeEntity {
 
 		this.shipment = shipment;
 		this.status = OrderStatus.CONFIRMED;
+	}
+
+	public void update(String address, String postcode, List<OrderLine> orderLines, LocalDateTime now) {
+		validateChangeable(now);
+		validateRequiredText(address, MAX_ADDRESS_LENGTH, "주소");
+		validatePostcode(postcode);
+		validateOrderLines(orderLines);
+
+		Map<Integer, OrderLine> lines = mergeLines(orderLines);
+		orderItems.removeIf(item -> !lines.containsKey(item.getProduct().getId()));
+		lines.values().forEach(this::changeItem);
+
+		this.address = address;
+		this.postcode = postcode;
+		this.totalPrice = calculateTotalPrice();
+		markUpdated(now);
+	}
+
+	public void cancel(LocalDateTime now) {
+		validateChangeable(now);
+		this.status = OrderStatus.CANCELED;
+	}
+
+	private void validateChangeable(LocalDateTime now) {
+		if (status == OrderStatus.CANCELED) {
+			throw new BusinessException(ErrorCode.ORDER_ALREADY_CANCELED);
+		}
+		if (status != OrderStatus.PENDING || shipment != null) {
+			throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);
+		}
+		if (OrderCutoffCalculator.isCutoffReached(cutoffDate, now)) {
+			throw new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED);
+		}
+	}
+
+	private static Map<Integer, OrderLine> mergeLines(List<OrderLine> orderLines) {
+		Map<Integer, OrderLine> lines = new LinkedHashMap<>();
+		for (OrderLine line : orderLines) {
+			if (line.quantity() < 1) {
+				throw new BusinessException(ErrorCode.INVALID_QUANTITY);
+			}
+			lines.merge(line.product().getId(), line, Order::addQuantity);
+		}
+		return lines;
+	}
+
+	private static OrderLine addQuantity(OrderLine left, OrderLine right) {
+		try {
+			return new OrderLine(left.product(), Math.addExact(left.quantity(), right.quantity()));
+		} catch (ArithmeticException e) {
+			throw new BusinessException(ErrorCode.INVALID_QUANTITY, OrderItem.AMOUNT_OVERFLOW_MESSAGE);
+		}
+	}
+
+	private void changeItem(OrderLine line) {
+		orderItems.stream()
+			.filter(item -> Objects.equals(item.getProduct().getId(), line.product().getId()))
+			.findFirst()
+			.ifPresentOrElse(
+				item -> item.changeQuantity(line.quantity()),
+				() -> orderItems.add(OrderItem.create(this, line.product(), line.quantity())));
 	}
 
 	private void addItem(Product product, int quantity) {

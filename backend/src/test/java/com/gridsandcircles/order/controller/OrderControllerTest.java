@@ -2,11 +2,15 @@ package com.gridsandcircles.order.controller;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,6 +36,7 @@ import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.service.OrderService;
 
@@ -98,6 +104,77 @@ class OrderControllerTest {
 		postOrder(VALID_BODY)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40002));
+	}
+
+	@Test
+	@DisplayName("PUT /api/v1/orders/{orderId} - 주문을 수정하면 200과 수정된 주문 상세를 반환한다")
+	void update() throws Exception {
+		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 30, 13, 0);
+		given(orderService.update(eq(101), any())).willReturn(new OrderResponse(
+			101, "customer@example.com", "부산시 해운대구 센텀로 2", "48058", OrderStatus.PENDING, 27000, null,
+			LocalDate.of(2026, 11, 30),
+			List.of(new OrderResponse.Item(1, "Columbia Nariño", 3, 9000)), createdAt, createdAt));
+
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"부산시 해운대구 센텀로 2\",\"postcode\":\"48058\","
+					+ "\"items\":[{\"productId\":1,\"quantity\":3}]}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.address").value("부산시 해운대구 센텀로 2"))
+			.andExpect(jsonPath("$.content.totalPrice").value(27000))
+			.andExpect(jsonPath("$.content.items[0].quantity").value(3))
+			.andExpect(jsonPath("$.content.items[0].unitPrice").value(9000));
+	}
+
+	@Test
+	@DisplayName("PUT /api/v1/orders/{orderId} - 상품 목록이 없으면 400과 40001, 수정할 수 없는 주문이면 409")
+	void updateWithInvalidRequest() throws Exception {
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"주소\",\"postcode\":\"06236\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+		verify(orderService, never()).update(any(), any());
+
+		given(orderService.update(eq(101), any())).willThrow(new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED));
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1,\"quantity\":1}]}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40903));
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 주문을 취소하면 200과 빈 content를 반환한다")
+	void cancel() throws Exception {
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").value(nullValue()));
+
+		verify(orderService).cancel(101);
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 취소할 수 없는 주문이면 해당 에러 코드를 반환한다")
+	void cancelWithBusinessError() throws Exception {
+		willThrow(new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED)).given(orderService).cancel(101);
+		willThrow(new BusinessException(ErrorCode.ORDER_NOT_FOUND)).given(orderService).cancel(999);
+
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40903));
+		mockMvc.perform(patch("/api/v1/orders/999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40402));
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 다른 요청과 겹쳐 주문이 먼저 바뀌었으면 409(40904)를 반환한다")
+	void cancelWithConcurrentChange() throws Exception {
+		willThrow(new ObjectOptimisticLockingFailureException(Order.class, 101)).given(orderService).cancel(101);
+
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40904));
 	}
 
 	@Test

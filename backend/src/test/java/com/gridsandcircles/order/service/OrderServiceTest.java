@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +23,7 @@ import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderCutoffCalculator;
 import com.gridsandcircles.order.entity.OrderItem;
@@ -127,6 +129,189 @@ class OrderServiceTest {
 			ErrorCode.INVALID_EMAIL);
 		assertError(request(new Item(product.getId(), 0)), ErrorCode.INVALID_QUANTITY);
 		assertError(request(), ErrorCode.INVALID_REQUEST);
+	}
+
+	private Order saveOrder() {
+		Product product = saveProduct(5000);
+		Integer orderId = orderService.create(request(new Item(product.getId(), 1))).orderId();
+		return orderRepository.findById(orderId).orElseThrow();
+	}
+
+	private void assertCancelError(Integer orderId, LocalDateTime now, ErrorCode errorCode) {
+		assertThatThrownBy(() -> orderService.cancel(orderId, now))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(errorCode);
+	}
+
+	@Test
+	@DisplayName("마감 전 주문을 취소하면 CANCELED가 되고 배송 집계 대상에서 빠진다")
+	void cancel() {
+		Order order = saveOrder();
+
+		orderService.cancel(order.getId(), order.getCutoffDate().atTime(13, 59, 59));
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus())
+			.isEqualTo(OrderStatus.CANCELED);
+		assertThat(orderRepository.findAllByCutoffDateAndStatusAndShipmentIsNullOrderByIdAsc(
+			order.getCutoffDate(), OrderStatus.PENDING)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("집계 마감 시각(14:00)이 지나면 아직 PENDING이어도 ORDER_CUTOFF_PASSED")
+	void cancelAfterCutoff() {
+		Order order = saveOrder();
+
+		assertCancelError(order.getId(), order.getCutoffDate().atTime(14, 0), ErrorCode.ORDER_CUTOFF_PASSED);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+	}
+
+	@Test
+	@DisplayName("이미 취소된 주문이면 ORDER_ALREADY_CANCELED")
+	void cancelTwice() {
+		Order order = saveOrder();
+		LocalDateTime beforeCutoff = order.getCutoffDate().atTime(13, 0);
+		orderService.cancel(order.getId(), beforeCutoff);
+
+		assertCancelError(order.getId(), beforeCutoff, ErrorCode.ORDER_ALREADY_CANCELED);
+	}
+
+	@Test
+	@DisplayName("배송에 묶여 확정된 주문이면 INVALID_ORDER_STATUS")
+	void cancelConfirmedOrder() {
+		Order order = saveOrder();
+		Shipment shipment = entityManager.persist(Shipment.builder()
+			.email(order.getEmail())
+			.address(order.getAddress())
+			.postcode(order.getPostcode())
+			.cutoffDate(order.getCutoffDate())
+			.build());
+		order.confirmShipment(shipment, order.getCutoffDate().atTime(14, 0));
+
+		assertCancelError(order.getId(), order.getCutoffDate().atTime(13, 0), ErrorCode.INVALID_ORDER_STATUS);
+	}
+
+	@Test
+	@DisplayName("없는 주문을 취소하면 ORDER_NOT_FOUND")
+	void cancelNotFound() {
+		assertCancelError(999, LocalDateTime.now(), ErrorCode.ORDER_NOT_FOUND);
+	}
+
+	private Product saveProduct(String name, int price) {
+		return productRepository.save(Product.builder().name(name).price(price).build());
+	}
+
+	private OrderUpdateRequest updateRequest(Item... items) {
+		return new OrderUpdateRequest("부산시 해운대구 센텀로 2", "48058", List.of(items));
+	}
+
+	private void assertUpdateError(Integer orderId, OrderUpdateRequest request, LocalDateTime now,
+		ErrorCode errorCode) {
+		assertThatThrownBy(() -> orderService.update(orderId, request, now))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(errorCode);
+	}
+
+	@Test
+	@DisplayName("주문 수정: 수량을 늘린 상품과 새 상품은 현재 가격, 줄인 상품은 주문 당시 가격을 적용한다")
+	void update() {
+		Product columbia = saveProduct("Columbia", 5000);
+		Product brazil = saveProduct("Brazil", 7000);
+		Integer orderId = orderService.create(
+			request(new Item(columbia.getId(), 2), new Item(brazil.getId(), 3))).orderId();
+		Order order = orderRepository.findById(orderId).orElseThrow();
+		columbia.update(columbia.getName(), 9000, null, null);
+		brazil.update(brazil.getName(), 8000, null, null);
+		Product ethiopia = saveProduct("Ethiopia", 6000);
+
+		OrderResponse response = orderService.update(orderId, updateRequest(
+				new Item(columbia.getId(), 3), new Item(brazil.getId(), 1), new Item(ethiopia.getId(), 1)),
+			order.getCutoffDate().atTime(13, 0));
+
+		assertThat(response.items())
+			.extracting(OrderResponse.Item::productName, OrderResponse.Item::quantity, OrderResponse.Item::unitPrice)
+			.containsExactlyInAnyOrder(
+				tuple("Columbia", 3, 9000),
+				tuple("Brazil", 1, 7000),
+				tuple("Ethiopia", 1, 6000));
+		assertThat(response.totalPrice()).isEqualTo(40000);
+		assertThat(response.address()).isEqualTo("부산시 해운대구 센텀로 2");
+		assertThat(response.postcode()).isEqualTo("48058");
+		assertThat(response.email()).isEqualTo("customer@example.com");
+		assertThat(response.cutoffDate()).isEqualTo(order.getCutoffDate());
+		assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+	}
+
+	@Test
+	@DisplayName("주문 수정: 요청에 없는 상품은 빠지고, 같은 상품이 여러 번 오면 수량을 합친다")
+	void updateRemovesAndMergesItems() {
+		Product columbia = saveProduct("Columbia", 5000);
+		Product brazil = saveProduct("Brazil", 7000);
+		Integer orderId = orderService.create(
+			request(new Item(columbia.getId(), 2), new Item(brazil.getId(), 1))).orderId();
+		Order order = orderRepository.findById(orderId).orElseThrow();
+		brazil.update(brazil.getName(), 8000, null, null);
+
+		OrderResponse response = orderService.update(orderId,
+			updateRequest(new Item(brazil.getId(), 1), new Item(brazil.getId(), 1)),
+			order.getCutoffDate().atTime(13, 0));
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(response.items())
+			.extracting(OrderResponse.Item::productName, OrderResponse.Item::quantity, OrderResponse.Item::unitPrice)
+			.containsExactly(tuple("Brazil", 2, 8000));
+		assertThat(response.totalPrice()).isEqualTo(16000);
+		assertThat(orderRepository.findById(orderId).orElseThrow().getOrderItems()).hasSize(1);
+	}
+
+	@Test
+	@DisplayName("주문 수정: 삭제된 상품은 그대로 두거나 줄일 수 있지만, 늘리거나 새로 담으면 PRODUCT_DELETED")
+	void updateWithDeletedProduct() {
+		Product columbia = saveProduct("Columbia", 5000);
+		Product brazil = saveProduct("Brazil", 7000);
+		Integer orderId = orderService.create(request(new Item(columbia.getId(), 2))).orderId();
+		LocalDateTime now = orderRepository.findById(orderId).orElseThrow().getCutoffDate().atTime(13, 0);
+		columbia.delete();
+		brazil.delete();
+
+		assertUpdateError(orderId, updateRequest(new Item(columbia.getId(), 3)), now, ErrorCode.PRODUCT_DELETED);
+		assertUpdateError(orderId, updateRequest(new Item(columbia.getId(), 2), new Item(brazil.getId(), 1)), now,
+			ErrorCode.PRODUCT_DELETED);
+		OrderResponse response = orderService.update(orderId, updateRequest(new Item(columbia.getId(), 1)), now);
+		assertThat(response.totalPrice()).isEqualTo(5000);
+	}
+
+	@Test
+	@DisplayName("주문 수정: 취소됐거나 마감이 지난 주문은 수정할 수 없다")
+	void updateUnchangeableOrder() {
+		Order order = saveOrder();
+		Integer productId = order.getOrderItems().get(0).getProduct().getId();
+		LocalDateTime beforeCutoff = order.getCutoffDate().atTime(13, 0);
+
+		assertUpdateError(order.getId(), updateRequest(new Item(productId, 2)),
+			order.getCutoffDate().atTime(14, 0), ErrorCode.ORDER_CUTOFF_PASSED);
+		orderService.cancel(order.getId(), beforeCutoff);
+		assertUpdateError(order.getId(), updateRequest(new Item(productId, 2)), beforeCutoff,
+			ErrorCode.ORDER_ALREADY_CANCELED);
+	}
+
+	@Test
+	@DisplayName("주문 수정 요청 검증: 빈 상품 목록, 수량 0, 우편번호 형식, 없는 상품·주문")
+	void updateValidation() {
+		Order order = saveOrder();
+		Integer productId = order.getOrderItems().get(0).getProduct().getId();
+		LocalDateTime now = order.getCutoffDate().atTime(13, 0);
+
+		assertUpdateError(order.getId(), updateRequest(), now, ErrorCode.INVALID_REQUEST);
+		assertUpdateError(order.getId(), updateRequest(new Item(productId, 0)), now, ErrorCode.INVALID_QUANTITY);
+		assertUpdateError(order.getId(), new OrderUpdateRequest("주소", "6236", List.of(new Item(productId, 1))), now,
+			ErrorCode.INVALID_REQUEST);
+		assertUpdateError(order.getId(), updateRequest(new Item(999, 1)), now, ErrorCode.PRODUCT_NOT_FOUND);
+		assertUpdateError(999, updateRequest(new Item(productId, 1)), now, ErrorCode.ORDER_NOT_FOUND);
 	}
 
 	@Test

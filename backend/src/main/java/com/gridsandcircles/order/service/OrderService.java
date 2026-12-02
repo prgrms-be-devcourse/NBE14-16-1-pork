@@ -1,16 +1,19 @@
 package com.gridsandcircles.order.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gridsandcircles.BackendApplication;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
 import com.gridsandcircles.order.repository.OrderRepository;
@@ -28,18 +31,49 @@ public class OrderService {
 	private final ProductRepository productRepository;
 
 	public OrderCreateResponse create(OrderCreateRequest request) {
-		List<OrderLine> orderLines = request.items().stream()
-			.map(item -> new OrderLine(findProduct(item.productId()), item.quantity()))
-			.toList();
-		Order order = Order.create(request.email(), request.address(), request.postcode(), orderLines);
+		Order order = Order.create(
+			request.email(), request.address(), request.postcode(), toOrderLines(request.items()));
 		return OrderCreateResponse.from(orderRepository.save(order));
+	}
+
+	public OrderResponse update(Integer orderId, OrderUpdateRequest request) {
+		return update(orderId, request, LocalDateTime.now(BackendApplication.TIME_ZONE));
+	}
+
+	OrderResponse update(Integer orderId, OrderUpdateRequest request, LocalDateTime now) {
+		Order order = findOrderForChange(orderId);
+		order.update(request.address(), request.postcode(), toOrderLines(request.items()), now);
+		orderRepository.flush();
+		return OrderResponse.from(order);
+	}
+
+	public void cancel(Integer orderId) {
+		cancel(orderId, LocalDateTime.now(BackendApplication.TIME_ZONE));
+	}
+
+	void cancel(Integer orderId, LocalDateTime now) {
+		findOrderForChange(orderId).cancel(now);
 	}
 
 	@Transactional(readOnly = true)
 	public OrderResponse getOrder(Integer orderId) {
-		Order order = orderRepository.findById(orderId)
+		return OrderResponse.from(findOrder(orderId));
+	}
+
+	private Order findOrder(Integer orderId) {
+		return orderRepository.findById(orderId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
-		return OrderResponse.from(order);
+	}
+
+	private Order findOrderForChange(Integer orderId) {
+		return orderRepository.findForChangeById(orderId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+	}
+
+	private List<OrderLine> toOrderLines(List<OrderCreateRequest.Item> items) {
+		return items.stream()
+			.map(item -> new OrderLine(findProduct(item.productId()), item.quantity()))
+			.toList();
 	}
 
 	@Transactional(readOnly = true)
