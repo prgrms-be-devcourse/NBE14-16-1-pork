@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { CalendarIcon } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 import { ko } from 'react-day-picker/locale';
@@ -8,11 +9,7 @@ import { ko } from 'react-day-picker/locale';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-	validateStatisticsRange,
-	type StatisticsPeriod,
-	type StatisticsQuery,
-} from '@/lib/admin-statistics';
+import { validateStatisticsRange, type StatisticsQuery } from '@/lib/admin-statistics';
 import { addDays } from '@/lib/kst-date';
 
 const PRESETS = [
@@ -40,20 +37,32 @@ function toDateValue(date: Date) {
 }
 
 export function StatisticsFilter({ query, today }: { query: StatisticsQuery; today: string }) {
-	const [startDate, setStartDate] = useState(query.startDate);
-	const [endDate, setEndDate] = useState(query.endDate);
-	const [period, setPeriod] = useState<StatisticsPeriod>(query.period);
+	const router = useRouter();
+	const [isPending, startTransition] = useTransition();
 	const [open, setOpen] = useState(false);
 	const [pendingStart, setPendingStart] = useState<Date>();
 	const [selectionError, setSelectionError] = useState<string | null>(null);
 
+	const { startDate, endDate, period } = query;
 	const todayDate = toCalendarDate(today);
 
 	const selected: DateRange = pendingStart
 		? { from: pendingStart }
 		: { from: toCalendarDate(startDate), to: toCalendarDate(endDate) };
 
-	const rangeError = validateStatisticsRange(startDate, endDate, today);
+	const isCustomRange = !PRESETS.some(
+		({ days }) => startDate === addDays(today, -(days - 1)) && endDate === today
+	);
+
+	function navigate(next: StatisticsQuery) {
+		if (isPending) return;
+
+		const params = new URLSearchParams(next);
+
+		startTransition(() => {
+			router.push(`/admin/statistics?${params}`, { scroll: false });
+		});
+	}
 
 	function handleOpenChange(nextOpen: boolean) {
 		setOpen(nextOpen);
@@ -62,12 +71,18 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 	}
 
 	function handlePreset(days: number) {
-		setStartDate(addDays(today, -(days - 1)));
-		setEndDate(today);
 		handleOpenChange(false);
+
+		navigate({
+			...query,
+			startDate: addDays(today, -(days - 1)),
+			endDate: today,
+		});
 	}
 
 	function handleDayClick(day: Date) {
+		if (isPending) return;
+
 		if (!pendingStart) {
 			setPendingStart(day);
 			setSelectionError(null);
@@ -84,17 +99,22 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 			return;
 		}
 
-		setStartDate(nextStart);
-		setEndDate(nextEnd);
 		handleOpenChange(false);
+
+		navigate({
+			...query,
+			startDate: nextStart,
+			endDate: nextEnd,
+		});
 	}
 
 	return (
-		<form
-			action='/admin/statistics'
-			method='get'
+		<section
+			aria-labelledby='statistics-filter-title'
 			className='flex flex-col gap-md rounded-lg border border-border-default bg-bg-surface p-lg'>
-			<h2 className='text-heading-h4'>조회 조건</h2>
+			<h2 id='statistics-filter-title' className='text-heading-h4'>
+				조회 조건
+			</h2>
 
 			<div role='group' aria-label='조회 기간' className='flex flex-wrap items-center gap-xs'>
 				{PRESETS.map(({ label, days }) => {
@@ -107,6 +127,7 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 							size='sm'
 							variant={active ? 'default' : 'outline'}
 							aria-pressed={active}
+							disabled={isPending}
 							onClick={() => handlePreset(days)}>
 							{label}
 						</Button>
@@ -115,7 +136,11 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 
 				<Popover open={open} onOpenChange={handleOpenChange}>
 					<PopoverTrigger asChild>
-						<Button type='button' size='sm' variant='outline'>
+						<Button
+							type='button'
+							size='sm'
+							variant={isCustomRange ? 'default' : 'outline'}
+							disabled={isPending}>
 							<CalendarIcon aria-hidden='true' />
 							직접 선택
 						</Button>
@@ -147,10 +172,6 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 				{startDate} ~ {endDate}
 			</p>
 
-			<input type='hidden' name='startDate' value={startDate} />
-			<input type='hidden' name='endDate' value={endDate} />
-			<input type='hidden' name='period' value={period} />
-
 			<div className='flex flex-wrap items-center justify-between gap-sm'>
 				<div role='group' aria-label='매출 집계 단위' className='flex items-center gap-xs'>
 					{(['DAILY', 'MONTHLY'] as const).map((value) => (
@@ -160,26 +181,23 @@ export function StatisticsFilter({ query, today }: { query: StatisticsQuery; tod
 							size='sm'
 							variant={period === value ? 'default' : 'outline'}
 							aria-pressed={period === value}
-							onClick={() => setPeriod(value)}>
+							disabled={isPending}
+							onClick={() => navigate({ ...query, period: value })}>
 							{value === 'DAILY' ? '일별' : '월별'}
 						</Button>
 					))}
 				</div>
 
-				<Button type='submit' disabled={rangeError !== null || pendingStart !== undefined}>
-					조회
-				</Button>
+				{isPending && (
+					<p role='status' className='text-body-small text-text-secondary'>
+						조회 중…
+					</p>
+				)}
 			</div>
-
-			{rangeError && (
-				<p role='alert' className='text-body-small text-text-danger'>
-					{rangeError}
-				</p>
-			)}
 
 			<p className='text-caption text-text-secondary'>
 				한국 시간 기준으로 최대 366일까지 조회할 수 있습니다.
 			</p>
-		</form>
+		</section>
 	);
 }
