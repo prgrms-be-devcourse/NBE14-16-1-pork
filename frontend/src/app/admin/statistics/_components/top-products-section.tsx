@@ -30,7 +30,7 @@ export async function TopProductsSection({ query }: { query: StatisticsQuery }) 
 							</span>
 							<div className='min-w-0 flex-1'>
 								<div className='flex items-start justify-between gap-sm'>
-									<span className='wrap-break-word text-body-medium-strong'>
+									<span className='min-w-0 flex-1 wrap-anywhere text-body-medium-strong'>
 										{product.productName}
 									</span>
 									<span className='shrink-0 text-body-medium-strong tabular-nums'>

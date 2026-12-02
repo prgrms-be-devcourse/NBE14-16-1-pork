@@ -60,11 +60,15 @@ function SalesChart({
 					<span>0원</span>
 				</div>
 
-				<div className='min-w-0 flex-1 overflow-x-auto'>
+				<div
+					role='region'
+					aria-label='기간별 매출 차트'
+					tabIndex={0}
+					className='min-w-0 flex-1 overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring'>
 					<div
 						className='grid gap-xs'
 						style={{
-							gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(56px, 1fr))`,
+							gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(88px, 1fr))`,
 						}}>
 						{items.map((item) => (
 							<div key={item.period} className='min-w-0 text-center'>
@@ -77,15 +81,18 @@ function SalesChart({
 										aria-hidden='true'
 									/>
 								</div>
-								<p className='mt-2xs whitespace-nowrap text-caption tabular-nums'>
-									{item.period.slice(5)}
-								</p>
+								<p className='mt-2xs whitespace-nowrap text-caption tabular-nums'>{item.period}</p>
 							</div>
 						))}
 					</div>
 				</div>
 			</div>
 
+			{period === 'DAILY' && items.length > 31 && (
+				<p className='mt-sm text-caption text-text-secondary'>
+					조회 기간이 길다면 월별 집계로 전환하여 매출 추이를 비교할 수 있습니다.
+				</p>
+			)}
 			<details className='mt-lg border-t border-divider pt-md'>
 				<summary className='cursor-pointer text-body-medium-strong'>기간별 상세 수치 보기</summary>
 
