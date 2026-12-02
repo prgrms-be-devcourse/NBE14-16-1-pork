@@ -20,3 +20,7 @@ export function formatCount(count: number) {
 export function formatMonthDayTime(dateTime: string) {
 	return `${dateTime.slice(5, 10)} ${dateTime.slice(11, 16)}`;
 }
+
+export function formatKoreanMonthDayTime(dateTime: string) {
+	return `${formatMonthDay(formatDate(dateTime))} ${dateTime.slice(11, 16)}`;
+}

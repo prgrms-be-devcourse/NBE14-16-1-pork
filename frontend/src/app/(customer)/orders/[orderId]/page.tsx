@@ -73,9 +73,16 @@ async function OrderComplete({ orderId }: { orderId: number }) {
 				<span className='text-body-large'>총 결제 금액</span>
 				<span className='text-heading-h2 tabular-nums'>{formatPrice(order.totalPrice)}</span>
 			</p>
-			<Button asChild>
-				<Link href='/'>계속 쇼핑하기</Link>
-			</Button>
+			<div className='grid grid-cols-2 gap-sm'>
+				<Button asChild variant='outline'>
+					<Link href={`/orders?${new URLSearchParams({ email: order.email })}`}>
+						주문 내역 보기
+					</Link>
+				</Button>
+				<Button asChild>
+					<Link href='/'>계속 쇼핑하기</Link>
+				</Button>
+			</div>
 		</>
 	);
 }
