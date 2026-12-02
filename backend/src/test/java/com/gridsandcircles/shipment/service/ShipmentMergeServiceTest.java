@@ -22,6 +22,8 @@ import org.springframework.data.auditing.DateTimeProvider;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,7 @@ import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
 import com.gridsandcircles.shipment.entity.Shipment;
+import com.gridsandcircles.shipment.event.ShipmentsMergedEvent;
 import com.gridsandcircles.shipment.repository.ShipmentRepository;
 
 @DataJpaTest(properties = {
@@ -48,6 +51,7 @@ import com.gridsandcircles.shipment.repository.ShipmentRepository;
 	ShipmentMergeServiceTest.AuditConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
+@RecordApplicationEvents
 class ShipmentMergeServiceTest {
 
 	private static final LocalDate CUTOFF_DATE = LocalDate.of(2026, 11, 30);
@@ -76,6 +80,9 @@ class ShipmentMergeServiceTest {
 
 	@Autowired
 	private FixedDateTimeProvider auditClock;
+
+	@Autowired
+	private ApplicationEvents applicationEvents;
 
 	private TransactionTemplate transactions;
 	private Integer productId;
@@ -276,6 +283,27 @@ class ShipmentMergeServiceTest {
 				assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
 
 		assertThat(shipmentRepository.count()).isZero();
+	}
+
+	@Test
+	@DisplayName("집계가 끝나면 주문 수·배송 수·총 주문 금액을 담은 이벤트를 발행한다")
+	void publishMergedEvent() {
+		saveOrder(EMAIL, ADDRESS, POSTCODE, CUTOFF_TIME.minusHours(2));
+		saveOrder(EMAIL, ADDRESS, POSTCODE, CUTOFF_TIME.minusHours(1));
+		saveOrder("other@example.com", ADDRESS, POSTCODE, CUTOFF_TIME.minusHours(1));
+
+		mergeAt(CUTOFF_TIME);
+
+		assertThat(applicationEvents.stream(ShipmentsMergedEvent.class))
+			.containsExactly(new ShipmentsMergedEvent(CUTOFF_DATE, 3, 2, 30000));
+	}
+
+	@Test
+	@DisplayName("집계할 주문이 없으면 이벤트를 발행하지 않는다")
+	void doNotPublishWhenNothingMerged() {
+		mergeAt(CUTOFF_TIME);
+
+		assertThat(applicationEvents.stream(ShipmentsMergedEvent.class)).isEmpty();
 	}
 
 	private Integer saveOrder(

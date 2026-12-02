@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -31,11 +32,14 @@ import com.gridsandcircles.notification.discord.DiscordWebhookClient;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.event.OrderCanceledEvent;
 import com.gridsandcircles.order.event.OrderCreatedEvent;
+import com.gridsandcircles.order.event.OrderUpdatedEvent;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.order.service.OrderService;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
+import com.gridsandcircles.shipment.event.ShipmentsMergedEvent;
 
 @DataJpaTest(properties = {
 	"spring.datasource.url=jdbc:h2:mem:discord_notification_test;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -99,6 +103,17 @@ class DiscordNotificationListenerTest {
 	}
 
 	@Test
+	@DisplayName("주문 취소가 저장(커밋)되면 Discord로 취소 알림을 보낸다")
+	void notifyCancelAfterCommit() {
+		OrderCreateResponse response = orderService.create(request());
+
+		orderService.cancel(response.orderId());
+
+		verify(discordWebhookClient).send(DiscordNotificationListener.message(
+			new OrderCanceledEvent(response.orderId(), "customer@example.com", 10000)));
+	}
+
+	@Test
 	@DisplayName("주문이 롤백되면 Discord 알림을 보내지 않는다")
 	void doNotNotifyWhenRolledBack() {
 		transactions.executeWithoutResult(status -> {
@@ -140,5 +155,26 @@ class DiscordNotificationListenerTest {
 			이메일: cu***@example.com
 			총액: 34,000원
 			주문 시각: 2026-12-02 08:58""");
+	}
+
+	@Test
+	@DisplayName("주문 수정·취소·배송 집계 메시지를 만든다")
+	void otherMessages() {
+		assertThat(DiscordNotificationListener.message(new OrderUpdatedEvent(7, "customer@example.com", 34000, 41000)))
+			.isEqualTo("""
+				[주문 수정] #7
+				이메일: cu***@example.com
+				총액: 34,000원 → 41,000원""");
+		assertThat(DiscordNotificationListener.message(new OrderCanceledEvent(7, "customer@example.com", 34000)))
+			.isEqualTo("""
+				[주문 취소] #7
+				이메일: cu***@example.com
+				취소 금액: 34,000원""");
+		assertThat(DiscordNotificationListener.message(
+			new ShipmentsMergedEvent(LocalDate.of(2026, 12, 2), 12, 8, 412000)))
+			.isEqualTo("""
+				[배송 집계] 2026-12-02 마감분
+				주문 12건 → 배송 8건
+				총 주문 금액: 412,000원""");
 	}
 }

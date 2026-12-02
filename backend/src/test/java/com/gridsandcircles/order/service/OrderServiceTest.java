@@ -14,6 +14,8 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import com.gridsandcircles.global.config.JpaAuditingConfig;
 import com.gridsandcircles.global.exception.BusinessException;
@@ -28,6 +30,8 @@ import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderCutoffCalculator;
 import com.gridsandcircles.order.entity.OrderItem;
 import com.gridsandcircles.order.entity.OrderStatus;
+import com.gridsandcircles.order.event.OrderCanceledEvent;
+import com.gridsandcircles.order.event.OrderUpdatedEvent;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
@@ -36,6 +40,7 @@ import com.gridsandcircles.shipment.entity.Shipment;
 @DataJpaTest
 @Import({JpaAuditingConfig.class, OrderService.class})
 @ActiveProfiles("test")
+@RecordApplicationEvents
 class OrderServiceTest {
 
 	@Autowired
@@ -49,6 +54,9 @@ class OrderServiceTest {
 
 	@Autowired
 	private TestEntityManager entityManager;
+
+	@Autowired
+	private ApplicationEvents applicationEvents;
 
 	private Product saveProduct(int price) {
 		return productRepository.save(Product.builder().name("Columbia Nariño").price(price).build());
@@ -157,6 +165,8 @@ class OrderServiceTest {
 			.isEqualTo(OrderStatus.CANCELED);
 		assertThat(orderRepository.findAllByCutoffDateAndStatusAndShipmentIsNullOrderByIdAsc(
 			order.getCutoffDate(), OrderStatus.PENDING)).isEmpty();
+		assertThat(applicationEvents.stream(OrderCanceledEvent.class))
+			.containsExactly(new OrderCanceledEvent(order.getId(), "customer@example.com", 5000));
 	}
 
 	@Test
@@ -243,6 +253,8 @@ class OrderServiceTest {
 		assertThat(response.email()).isEqualTo("customer@example.com");
 		assertThat(response.cutoffDate()).isEqualTo(order.getCutoffDate());
 		assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+		assertThat(applicationEvents.stream(OrderUpdatedEvent.class))
+			.containsExactly(new OrderUpdatedEvent(orderId, "customer@example.com", 31000, 40000));
 	}
 
 	@Test
