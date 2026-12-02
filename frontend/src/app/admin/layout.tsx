@@ -15,9 +15,9 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
 						<AdminNav />
 					</Suspense>
 				</nav>
+				<AdminNotifier />
 			</aside>
 			<main className='min-w-0 flex-1 px-md py-lg md:px-2xl md:py-2xl'>{children}</main>
-			<AdminNotifier />
 		</div>
 	);
 }
