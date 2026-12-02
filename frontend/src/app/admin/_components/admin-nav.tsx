@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 const ADMIN_MENUS = [
 	{ href: '/admin/products', label: '상품 관리' },
 	{ href: '/admin/orders', label: '주문 · 배송' },
+	{ href: '/admin/statistics', label: '통계' },
 ] as const;
 
 function isActive(pathname: string | null, href: string) {
