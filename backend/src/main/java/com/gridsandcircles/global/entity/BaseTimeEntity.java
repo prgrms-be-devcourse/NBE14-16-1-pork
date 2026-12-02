@@ -27,4 +27,8 @@ public abstract class BaseTimeEntity {
 	@LastModifiedDate
 	@Column(nullable = false)
 	private LocalDateTime updatedAt;
+
+	protected void markUpdated(LocalDateTime now) {
+		this.updatedAt = now;
+	}
 }

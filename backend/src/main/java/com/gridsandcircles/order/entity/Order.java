@@ -151,6 +151,7 @@ public class Order extends BaseTimeEntity {
 		this.address = address;
 		this.postcode = postcode;
 		this.totalPrice = calculateTotalPrice();
+		markUpdated(now);
 	}
 
 	public void cancel(LocalDateTime now) {
