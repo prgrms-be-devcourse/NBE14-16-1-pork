@@ -49,8 +49,9 @@ PORK-41 매출 통계와 PORK-42 인기 원두 통계는 main에 병합되었으
 | 인기 원두 TOP 3 | 조회 기간 내 상품별 판매 수량 순위 | 구현 완료 (PORK-42) |
 | 관리자 통계 대시보드 | 조회 기간·집계 단위 선택, 요약 카드, 매출 차트, 인기 원두 순위 | 구현 완료 (PORK-43) |
 | 관리자 Discord 알림 | 신규 주문·주문 수정·주문 취소·배송 집계(주문 수→배송 수, 총 주문 금액)를 커밋 후 Spring Event로 비동기 전송, 전송 실패·지연이 업무 처리에 영향 없음 | 구현 완료 (PORK-53) |
+| 관리자 실시간 알림 (SSE) | 관리자 화면 어디서든 신규 주문·주문 수정·주문 취소·배송 집계를 커밋 후 SSE로 받아 팝업 표시, 사이드바에 연결 상태 표시, 끊기면 자동 재연결 | 구현 완료 (PORK-39, PORK-40, PORK-54) |
 
-배송 집계 현황 통계는 후속 확장 범위로 분리합니다. 재고 관리, 실시간 알림(SSE), 클라우드 배포 등은 팀의 담당 범위 및 실제 진행 상황에 따라 별도로 갱신합니다.
+배송 집계 현황 통계는 후속 확장 범위로 분리합니다. 재고 관리, 클라우드 배포 등은 팀의 담당 범위 및 실제 진행 상황에 따라 별도로 갱신합니다.
 
 ## 3. 핵심 비즈니스 규칙
 
@@ -422,7 +423,7 @@ API 서버 주소는 frontend의 src/lib/env.ts에서 공통 관리하며, src/l
 - 날짜(LocalDate)는 yyyy-MM-dd, 날짜·시간(LocalDateTime)은 KST 기준 yyyy-MM-dd'T'HH:mm:ss+09:00 형식으로 응답합니다.
 - 세부 요청·응답 및 오류 코드는 백엔드 Controller, DTO, ApiResponse, ErrorCode와 팀 API 명세서의 최종 계약을 기준으로 합니다.
 - OpenAPI 문서는 Swagger UI에서 확인할 수 있으며, 구현되지 않은 엔드포인트는 표시되지 않습니다.
-- SSE를 구현할 경우 스트리밍 응답 형식은 일반 JSON 응답과 별도로 정의합니다.
+- SSE 스트리밍 응답은 공통 응답 형식을 쓰지 않으며, 형식은 [관리자 실시간 알림 API (SSE)](#관리자-실시간-알림-api-sse)에 따로 정리합니다.
 
 ### 기본 API
 
@@ -552,6 +553,28 @@ GET /api/v1/admin/statistics/top-products?startDate=2026-11-29&endDate=2026-12-0
 - 인기 원두 조회에는 period 파라미터를 사용하지 않습니다.
 
 관리자 통계 화면은 PORK-43에서 구현했으며, 매출 통계 및 인기 원두 API를 동일 조회 기간으로 연동합니다.
+
+### 관리자 실시간 알림 API (SSE)
+
+| Method | API | 설명 | Jira | 상태 |
+| --- | --- | --- | --- | --- |
+| GET | /api/v1/admin/notifications/stream | 관리자 실시간 알림 구독 (`text/event-stream`) | PORK-39, PORK-54 | 구현 완료 |
+
+연결하면 공통 응답 형식(`{code, message, content}`) 없이 아래 이벤트가 이어서 옵니다. `data`는 JSON이며, 날짜·시간 형식은 일반 API와 같습니다.
+
+| 이벤트 | 보내는 시점 | data 예시 |
+| --- | --- | --- |
+| connect | 연결 직후 | `connected` |
+| order-created | 주문 생성 커밋 후 | `{"orderId":33,"email":"a@b.com","totalPrice":10000,"createdAt":"2026-12-01T16:13:20+09:00"}` |
+| order-updated | 주문 수정 커밋 후 | `{"orderId":33,"email":"a@b.com","previousTotalPrice":10000,"totalPrice":15000}` |
+| order-canceled | 주문 취소 커밋 후 | `{"orderId":33,"email":"a@b.com","totalPrice":10000}` |
+| shipments-merged | 14시 배송 집계 커밋 후 (묶인 주문이 1건 이상일 때) | `{"cutoffDate":"2026-12-02","orderCount":5,"shipmentCount":3,"totalPrice":50000}` |
+| (주석) `:heartbeat` | 30초마다 | 연결 유지용이며 브라우저 EventSource는 이벤트로 받지 않음 |
+
+- 롤백된 변경은 알림을 보내지 않으며, 알림 전송은 비동기로 처리해 주문 처리·배송 집계가 기다리지 않습니다.
+- 연결은 30분 후 서버가 닫고, 브라우저 EventSource가 자동으로 다시 연결합니다.
+- 연결 목록은 서버 메모리에 보관하므로 서버가 여러 대면 각 서버에 연결된 관리자에게만 전달됩니다.
+- 관리자 화면(PORK-40, PORK-54)은 알림을 오른쪽 아래 팝업으로 띄우고, 사이드바에 연결 상태(연결됨·다시 연결 중·끊김)를 표시합니다.
 
 ## 10. 테스트 및 코드 품질 검사
 
