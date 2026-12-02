@@ -40,7 +40,7 @@ public class OrderService {
 	}
 
 	OrderResponse update(Integer orderId, OrderUpdateRequest request, LocalDateTime now) {
-		Order order = findOrder(orderId);
+		Order order = findOrderForChange(orderId);
 		order.update(request.address(), request.postcode(), toOrderLines(request.items()), now);
 		orderRepository.flush();
 		return OrderResponse.from(order);
@@ -51,7 +51,7 @@ public class OrderService {
 	}
 
 	void cancel(Integer orderId, LocalDateTime now) {
-		findOrder(orderId).cancel(now);
+		findOrderForChange(orderId).cancel(now);
 	}
 
 	@Transactional(readOnly = true)
@@ -61,6 +61,11 @@ public class OrderService {
 
 	private Order findOrder(Integer orderId) {
 		return orderRepository.findById(orderId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+	}
+
+	private Order findOrderForChange(Integer orderId) {
+		return orderRepository.findForChangeById(orderId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
 	}
 
