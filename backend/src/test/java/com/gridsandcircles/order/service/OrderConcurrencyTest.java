@@ -79,6 +79,7 @@ class OrderConcurrencyTest {
 	private TransactionTemplate transactions;
 	private TransactionTemplate newTransactions;
 	private Integer productId;
+	private Integer otherProductId;
 	private Integer orderId;
 
 	@BeforeEach
@@ -89,8 +90,10 @@ class OrderConcurrencyTest {
 
 		auditClock.setNow(CUTOFF_TIME.minusMinutes(1));
 		productId = productRepository.saveAndFlush(Product.builder().name("테스트 원두").price(5000).build()).getId();
+		otherProductId = productRepository.saveAndFlush(Product.builder().name("다른 원두").price(5000).build()).getId();
 		orderId = orderService.create(new OrderCreateRequest(
-			"customer@example.com", ADDRESS, POSTCODE, List.of(new OrderCreateRequest.Item(productId, 2))))
+			"customer@example.com", ADDRESS, POSTCODE,
+			List.of(new OrderCreateRequest.Item(productId, 2), new OrderCreateRequest.Item(otherProductId, 1))))
 			.orderId();
 		auditClock.setNow(CUTOFF_TIME);
 	}
@@ -132,7 +135,8 @@ class OrderConcurrencyTest {
 
 		assertThat(readStatus()).isEqualTo("CONFIRMED");
 		assertThat(jdbcTemplate.queryForObject(
-			"SELECT quantity FROM order_items WHERE order_id = ?", Integer.class, orderId)).isEqualTo(2);
+			"SELECT quantity FROM order_items WHERE order_id = ? AND product_id = ?", Integer.class, orderId, productId))
+			.isEqualTo(2);
 	}
 
 	@Test
@@ -150,6 +154,42 @@ class OrderConcurrencyTest {
 
 		assertThat(readStatus()).isEqualTo("CANCELED");
 		assertThat(shipmentRepository.count()).isZero();
+	}
+
+	@Test
+	@DisplayName("같은 주문을 두 요청이 동시에 수정하면 나중에 저장하는 수정이 실패하고 총액과 상품이 어긋나지 않는다")
+	void concurrentUpdatesKeepTotalConsistent() {
+		assertThatThrownBy(() -> transactions.executeWithoutResult(status -> {
+			orderRepository.findById(orderId).orElseThrow();
+			newTransactions.executeWithoutResult(inner -> orderService.update(orderId, request(1, 1), BEFORE_CUTOFF));
+			orderService.update(orderId, request(2, 3), BEFORE_CUTOFF);
+		})).isInstanceOf(OptimisticLockingFailureException.class);
+
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT total_price FROM orders WHERE order_id = ?", Integer.class, orderId)).isEqualTo(10000);
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT SUM(quantity * unit_price) FROM order_items WHERE order_id = ?", Integer.class, orderId))
+			.isEqualTo(10000);
+	}
+
+	@Test
+	@DisplayName("총액과 배송지가 그대로이고 상품 수량만 바뀌어도 주문 수정 시각을 갱신한다")
+	void updateRefreshesUpdatedAtWhenOnlyItemsChange() {
+		LocalDateTime editedAt = CUTOFF_TIME.minusSeconds(30);
+		auditClock.setNow(editedAt);
+
+		orderService.update(orderId, request(1, 2), BEFORE_CUTOFF);
+
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT total_price FROM orders WHERE order_id = ?", Integer.class, orderId)).isEqualTo(15000);
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT updated_at FROM orders WHERE order_id = ?", LocalDateTime.class, orderId)).isEqualTo(editedAt);
+	}
+
+	private OrderUpdateRequest request(int quantity, int otherQuantity) {
+		return new OrderUpdateRequest(ADDRESS, POSTCODE, List.of(
+			new OrderCreateRequest.Item(productId, quantity),
+			new OrderCreateRequest.Item(otherProductId, otherQuantity)));
 	}
 
 	private void merge() {
