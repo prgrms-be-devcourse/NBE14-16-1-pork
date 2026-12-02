@@ -33,6 +33,18 @@ export function getNextCutoffDate(now = new Date()) {
 	return Number(hourFormatter.format(now)) < CUTOFF_HOUR ? today : addDays(today, 1);
 }
 
+// 배송이 시작되는 날: 오늘이면 "오늘", 아니면 "12월 3일(목)"
+export function formatShipDay(cutoffDate: string, now = new Date()) {
+	if (cutoffDate === getKstToday(now)) return '오늘';
+	return formatMonthDayWeekday(cutoffDate);
+}
+
+// 예) "2026-12-01" → "12월 1일(화)"
+export function formatMonthDayWeekday(date: string) {
+	const weekday = weekdayFormatter.format(new Date(`${date}T00:00:00Z`));
+	return `${formatMonthDay(date)}(${weekday})`;
+}
+
 export function formatCutoff(date: string) {
 	const weekday = weekdayFormatter.format(new Date(`${date}T00:00:00Z`));
 	return `${formatMonthDay(date)} (${weekday}) ${CUTOFF_HOUR}:00`;

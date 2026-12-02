@@ -14,14 +14,16 @@ const ORDER_NOT_FOUND_CODE = 40402;
 
 export default function OrderEditPage({ params }: PageProps<'/orders/[orderId]/edit'>) {
 	return (
-		<Suspense
-			fallback={
-				<p className='text-center text-body-medium text-text-secondary'>주문 정보를 불러오는 중…</p>
-			}>
-			{params.then(({ orderId }) => (
-				<OrderEdit orderId={Number(orderId)} />
-			))}
-		</Suspense>
+		<div className='mx-auto w-full max-w-(--size-screen) px-md py-2xl lg:px-xl lg:py-4xl'>
+			<ProductListErrorBoundary>
+				{/* "불러오는 중" 문구 대신 최종 화면과 같은 모양의 뼈대를 보여 깜빡임을 줄인다 */}
+				<Suspense fallback={<EditLayout title='주문 수정' list={<ProductListSkeleton />} />}>
+					{params.then(({ orderId }) => (
+						<OrderEdit orderId={Number(orderId)} />
+					))}
+				</Suspense>
+			</ProductListErrorBoundary>
+		</div>
 	);
 }
 
@@ -44,30 +46,50 @@ async function OrderEdit({ orderId }: { orderId: number }) {
 		price: currentPrices.get(productId) ?? unitPrice,
 		quantity,
 	}));
+	// 주문한 뒤 판매가 끝난 원두도 수량을 줄이거나 뺄 수 있게 주문 패널에 함께 보여준다.
+	// 늘릴 수는 없으므로(백엔드도 거절) 처음 주문한 수량을 상한으로 둔다
+	const discontinuedItems = order.items.filter(({ productId }) => !currentPrices.has(productId));
+	const discontinued = new Map(
+		discontinuedItems.map(({ productId, quantity }) => [productId, quantity])
+	);
+	const panelProducts = [
+		...products,
+		...discontinuedItems.map(({ productId, productName, unitPrice }) => ({
+			productId,
+			name: productName,
+			price: unitPrice,
+			description: null,
+			imageUrl: null,
+		})),
+	];
 
 	return (
 		<CartProvider initialItems={initialItems}>
-			<div className='flex flex-col gap-lg'>
-				<h1 className='text-heading-h2'>주문 #{order.orderId} 수정</h1>
-				<div className='grid grid-cols-1 items-start gap-xl lg:grid-cols-[minmax(0,1fr)_300px]'>
-					<section
-						aria-labelledby='product-list-title'
-						className='rounded-lg border border-border-default bg-bg-surface px-lg py-xl'>
-						<h2 id='product-list-title' className='text-heading-h3'>
-							상품 목록
-						</h2>
-						<p className='mt-2xs border-b border-divider pb-sm text-body-small text-text-secondary'>
-							수정서에 담을 원두의 수량을 정하고 [추가]를 누르세요.
-						</p>
-						<ProductListErrorBoundary>
-							<Suspense fallback={<ProductListSkeleton />}>
-								<ProductList />
-							</Suspense>
-						</ProductListErrorBoundary>
-					</section>
-					<OrderEditForm order={order} />
-				</div>
-			</div>
+			<EditLayout
+				title={`주문 #${order.orderId} 수정`}
+				list={<ProductList products={products} />}
+				panel={<OrderEditForm order={order} products={panelProducts} discontinued={discontinued} />}
+			/>
 		</CartProvider>
+	);
+}
+
+function EditLayout({
+	title,
+	list,
+	panel,
+}: {
+	title: string;
+	list: React.ReactNode;
+	panel?: React.ReactNode;
+}) {
+	return (
+		<div className='flex flex-col gap-xl'>
+			<h1 className='text-heading-h2'>{title}</h1>
+			<div className='grid grid-cols-1 items-start gap-4xl lg:grid-cols-[minmax(0,1fr)_var(--size-order-panel)]'>
+				<section aria-label='원두 목록'>{list}</section>
+				{panel}
+			</div>
+		</div>
 	);
 }

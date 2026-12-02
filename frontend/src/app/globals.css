@@ -5,6 +5,8 @@
 
 /* dark: 변형은 .dark 클래스가 있을 때만 적용한다 (OS 다크 모드를 따라가지 않게) */
 @custom-variant dark (&:is(.dark *));
+/* 주문 패널을 화면에 붙여 둘 만큼 넓고 높은 화면(입력칸·합계·버튼 약 570px + 원두 3줄 + 위아래 여백) */
+@custom-variant panel-fit (@media (width >= 64rem) and (height >= 840px));
 
 /* shadcn/ui 시맨틱 색상을 Tailwind 유틸리티(bg-primary 등)로 노출한다 */
 @theme inline {
@@ -56,10 +58,44 @@
 	* {
 		@apply border-border outline-ring/50;
 	}
+	/* 한글은 띄어쓰기 단위로만 줄을 바꾸고, 긴 영문은 칸을 넘치지 않게 끊는다 */
 	body {
 		@apply bg-background text-foreground text-body-medium;
+		word-break: keep-all;
+		overflow-wrap: break-word;
+	}
+	/* 제목은 줄 길이를 고르게, 문단은 마지막 줄에 한 단어만 남지 않게 한다 */
+	h1,
+	h2,
+	h3 {
+		text-wrap: balance;
+	}
+	p {
+		text-wrap: pretty;
 	}
 	html {
 		@apply font-sans;
+	}
+}
+
+/* 얇은 스크롤바: 내용 옆에 2px 선처럼 보이게 한다.
+   크롬·사파리는 ::-webkit-scrollbar로 폭을 정한다(scrollbar-width를 같이 주면 이 규칙이 무시되므로 파이어폭스에만 준다) */
+@utility scrollbar-line {
+	&::-webkit-scrollbar {
+		width: 6px;
+		height: 6px;
+	}
+	&::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	&::-webkit-scrollbar-thumb {
+		border: 2px solid transparent;
+		border-radius: 9999px;
+		background-clip: padding-box;
+		background-color: var(--color-text-placeholder);
+	}
+	@supports not selector(::-webkit-scrollbar) {
+		scrollbar-width: thin;
+		scrollbar-color: var(--color-text-placeholder) transparent;
 	}
 }

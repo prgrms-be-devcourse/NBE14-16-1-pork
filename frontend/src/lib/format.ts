@@ -37,6 +37,14 @@ export function formatMonthDayTime(dateTime: string) {
 	return `${dateTime.slice(5, 10)} ${dateTime.slice(11, 16)}`;
 }
 
+// 고객 화면용 시각. 예) "2026-12-01T14:38:00+09:00" → "오후 2시 38분"
+export function formatKoreanTime(dateTime: string) {
+	const [hour, minute] = dateTime.slice(11, 16).split(':').map(Number);
+	return formatTime(hour, minute);
+}
+
+// 고객 화면용 날짜·시각. 예) "2026-12-01T14:38:00+09:00" → "12월 1일 오후 2시 38분"
 export function formatKoreanMonthDayTime(dateTime: string) {
-	return `${formatMonthDay(formatDate(dateTime))} ${dateTime.slice(11, 16)}`;
+	const [hour, minute] = dateTime.slice(11, 16).split(':').map(Number);
+	return `${formatMonthDay(formatDate(dateTime))} ${formatTime(hour, minute)}`;
 }
