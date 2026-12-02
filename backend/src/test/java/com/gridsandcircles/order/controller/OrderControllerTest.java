@@ -2,6 +2,7 @@ package com.gridsandcircles.order.controller;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -99,6 +101,42 @@ class OrderControllerTest {
 		postOrder(VALID_BODY)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40002));
+	}
+
+	@Test
+	@DisplayName("PUT /api/v1/orders/{orderId} - 주문을 수정하면 200과 수정된 주문 상세를 반환한다")
+	void update() throws Exception {
+		LocalDateTime createdAt = LocalDateTime.of(2026, 11, 30, 13, 0);
+		given(orderService.update(eq(101), any())).willReturn(new OrderResponse(
+			101, "customer@example.com", "부산시 해운대구 센텀로 2", "48058", OrderStatus.PENDING, 27000, null,
+			LocalDate.of(2026, 11, 30),
+			List.of(new OrderResponse.Item(1, "Columbia Nariño", 3, 9000)), createdAt, createdAt));
+
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"부산시 해운대구 센텀로 2\",\"postcode\":\"48058\","
+					+ "\"items\":[{\"productId\":1,\"quantity\":3}]}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.address").value("부산시 해운대구 센텀로 2"))
+			.andExpect(jsonPath("$.content.totalPrice").value(27000))
+			.andExpect(jsonPath("$.content.items[0].quantity").value(3))
+			.andExpect(jsonPath("$.content.items[0].unitPrice").value(9000));
+	}
+
+	@Test
+	@DisplayName("PUT /api/v1/orders/{orderId} - 상품 목록이 없으면 400과 40001, 수정할 수 없는 주문이면 409")
+	void updateWithInvalidRequest() throws Exception {
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"주소\",\"postcode\":\"06236\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+		verify(orderService, never()).update(any(), any());
+
+		given(orderService.update(eq(101), any())).willThrow(new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED));
+		mockMvc.perform(put("/api/v1/orders/101").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"address\":\"주소\",\"postcode\":\"06236\",\"items\":[{\"productId\":1,\"quantity\":1}]}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40903));
 	}
 
 	@Test

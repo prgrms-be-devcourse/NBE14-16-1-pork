@@ -12,6 +12,7 @@ import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
 import com.gridsandcircles.order.repository.OrderRepository;
@@ -29,11 +30,20 @@ public class OrderService {
 	private final ProductRepository productRepository;
 
 	public OrderCreateResponse create(OrderCreateRequest request) {
-		List<OrderLine> orderLines = request.items().stream()
-			.map(item -> new OrderLine(findProduct(item.productId()), item.quantity()))
-			.toList();
-		Order order = Order.create(request.email(), request.address(), request.postcode(), orderLines);
+		Order order = Order.create(
+			request.email(), request.address(), request.postcode(), toOrderLines(request.items()));
 		return OrderCreateResponse.from(orderRepository.save(order));
+	}
+
+	public OrderResponse update(Integer orderId, OrderUpdateRequest request) {
+		return update(orderId, request, LocalDateTime.now(BackendApplication.TIME_ZONE));
+	}
+
+	OrderResponse update(Integer orderId, OrderUpdateRequest request, LocalDateTime now) {
+		Order order = findOrder(orderId);
+		order.update(request.address(), request.postcode(), toOrderLines(request.items()), now);
+		orderRepository.flush();
+		return OrderResponse.from(order);
 	}
 
 	public void cancel(Integer orderId) {
@@ -52,6 +62,12 @@ public class OrderService {
 	private Order findOrder(Integer orderId) {
 		return orderRepository.findById(orderId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+	}
+
+	private List<OrderLine> toOrderLines(List<OrderCreateRequest.Item> items) {
+		return items.stream()
+			.map(item -> new OrderLine(findProduct(item.productId()), item.quantity()))
+			.toList();
 	}
 
 	private Product findProduct(Integer productId) {

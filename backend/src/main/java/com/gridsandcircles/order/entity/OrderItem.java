@@ -70,6 +70,15 @@ public class OrderItem extends BaseTimeEntity {
 		}
 	}
 
+	void changeQuantity(int quantity) {
+		validateQuantity(quantity);
+		if (quantity > this.quantity) {
+			product.validateOrderable();
+			this.unitPrice = product.getPrice();
+		}
+		this.quantity = quantity;
+	}
+
 	boolean isSameProduct(Product product) {
 		return this.product == product;
 	}

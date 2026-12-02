@@ -4,7 +4,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -129,6 +131,21 @@ public class Order extends BaseTimeEntity {
 		this.status = OrderStatus.CONFIRMED;
 	}
 
+	public void update(String address, String postcode, List<OrderLine> orderLines, LocalDateTime now) {
+		validateChangeable(now);
+		validateRequiredText(address, MAX_ADDRESS_LENGTH, "주소");
+		validatePostcode(postcode);
+		validateOrderLines(orderLines);
+
+		Map<Integer, OrderLine> lines = mergeLines(orderLines);
+		orderItems.removeIf(item -> !lines.containsKey(item.getProduct().getId()));
+		lines.values().forEach(this::changeItem);
+
+		this.address = address;
+		this.postcode = postcode;
+		this.totalPrice = calculateTotalPrice();
+	}
+
 	public void cancel(LocalDateTime now) {
 		validateChangeable(now);
 		this.status = OrderStatus.CANCELED;
@@ -144,6 +161,34 @@ public class Order extends BaseTimeEntity {
 		if (OrderCutoffCalculator.isCutoffReached(cutoffDate, now)) {
 			throw new BusinessException(ErrorCode.ORDER_CUTOFF_PASSED);
 		}
+	}
+
+	private static Map<Integer, OrderLine> mergeLines(List<OrderLine> orderLines) {
+		Map<Integer, OrderLine> lines = new LinkedHashMap<>();
+		for (OrderLine line : orderLines) {
+			if (line.quantity() < 1) {
+				throw new BusinessException(ErrorCode.INVALID_QUANTITY);
+			}
+			lines.merge(line.product().getId(), line, Order::addQuantity);
+		}
+		return lines;
+	}
+
+	private static OrderLine addQuantity(OrderLine left, OrderLine right) {
+		try {
+			return new OrderLine(left.product(), Math.addExact(left.quantity(), right.quantity()));
+		} catch (ArithmeticException e) {
+			throw new BusinessException(ErrorCode.INVALID_QUANTITY, OrderItem.AMOUNT_OVERFLOW_MESSAGE);
+		}
+	}
+
+	private void changeItem(OrderLine line) {
+		orderItems.stream()
+			.filter(item -> Objects.equals(item.getProduct().getId(), line.product().getId()))
+			.findFirst()
+			.ifPresentOrElse(
+				item -> item.changeQuantity(line.quantity()),
+				() -> orderItems.add(OrderItem.create(this, line.product(), line.quantity())));
 	}
 
 	private void addItem(Product product, int quantity) {
