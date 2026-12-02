@@ -21,7 +21,7 @@ Grids & Circles는 고객이 회원가입 없이 커피 원두를 주문하고, 
 
 ## 2. 주요 기능 및 개발 범위
 
-기능별 구현 및 병합 상태를 구분하여 작성합니다. PORK-41 매출 통계는 main에 병합되었으며, PORK-42 인기 원두 통계는 이번 변경에 포함됩니다.
+PORK-41 매출 통계와 PORK-42 인기 원두 통계는 main에 병합되었으며, PORK-43 관리자 통계 대시보드는 이번 변경에 포함됩니다.
 
 ### 기본 기능
 
@@ -46,8 +46,8 @@ Grids & Circles는 고객이 회원가입 없이 커피 원두를 주문하고, 
 | 관리자 주문 검색·페이지네이션 | 이메일·상품명·주문번호 검색, 상태·주문일 필터, 10건 단위 서버 페이징 | 백엔드 구현 완료 (PORK-17, PORK-32) |
 | 핵심 도메인 테스트 | 14시 경계, 배송 그룹 병합, 누락 복구, 중복 집계 방지 | 구현 완료 (PORK-21, PORK-22, PORK-25) |
 | 관리자 매출 통계 | 일별·월별 매출, 총 주문 건수, 평균 주문 금액 | 구현 완료 (PORK-41) |
-| 인기 원두 TOP 3 | 조회 기간 내 상품별 판매 수량 순위 | 구현 완료 (PORK-42, 이번 PR) |
-| 관리자 통계 대시보드 | 조회 기간·집계 단위 선택, 요약 카드, 매출 차트, 인기 원두 순위 | PORK-43 (구현 예정) |
+| 인기 원두 TOP 3 | 조회 기간 내 상품별 판매 수량 순위 | 구현 완료 (PORK-42) |
+| 관리자 통계 대시보드 | 조회 기간·집계 단위 선택, 요약 카드, 매출 차트, 인기 원두 순위 | 구현 완료 (PORK-43) |
 
 배송 집계 현황 통계는 후속 확장 범위로 분리합니다. 재고 관리, 실시간 알림(SSE), 비동기 외부 메신저 연동, 클라우드 배포 등은 팀의 담당 범위 및 실제 진행 상황에 따라 별도로 갱신합니다.
 
@@ -184,7 +184,7 @@ flowchart LR
 - 고객과 관리자는 하나의 Next.js 애플리케이션에서 서로 다른 라우트를 사용합니다.
 - 프론트엔드는 공통 API 함수와 Server Component 및 Server Action을 활용하여 백엔드 REST API와 연동합니다.
 - 배송 스케줄러는 마감된 미집계 주문을 조회하고 배송 병합 서비스에 집계일별 처리를 위임합니다.
-- 관리자 주문, 매출 및 인기 원두 통계는 관리용 조회 계층을 통해 기존 주문 데이터를 조회합니다. 통계 대시보드는 PORK-43에서 구현할 예정입니다.
+- 관리자 주문, 매출 및 인기 원두 통계는 관리용 조회 계층을 통해 기존 주문 데이터를 조회합니다. 통계 대시보드는 PORK-43에서 구현합니다.
 - 백엔드는 JPA 기반으로 데이터를 관리하며, 테스트 환경은 운영용 로컬 파일 DB와 분리합니다.
 
 ### ERD 요약
@@ -259,7 +259,7 @@ NBE14-16-1-pork/
 │   │   │       │   ├── _components/
 │   │   │       │   └── actions.ts
 │   │   │       ├── orders/              # PORK-19 작업 중
-│   │   │       └── statistics/          # PORK-43 구현 예정
+│   │   │       └── statistics/          # 관리자 통계 대시보드 (PORK-43)
 │   │   ├── components/ui/
 │   │   ├── lib/                        # api, env, cart, products, orders,
 │   │   │                               # admin-products, product-form, format, utils
@@ -280,7 +280,7 @@ NBE14-16-1-pork/
 
 PORK-41 매출 통계와 PORK-42 인기 원두 조회는 기존 admin 패키지의 Controller, Service, Repository 및 DTO 구조를 확장합니다. 공통 조회 기간 검증을 재사용하고 별도의 통계 Entity나 데이터베이스 테이블은 생성하지 않습니다.
 
-PORK-43에서는 기존 관리자 레이아웃, 공통 API 요청 함수, Figma 디자인 토큰을 재사용하여 app/admin/statistics 경로에 통계 화면을 추가할 예정입니다.
+PORK-43은 기존 관리자 레이아웃, 공통 API 요청 함수, Figma 디자인 토큰을 재사용하여 app/admin/statistics 경로에 통계 화면을 구현합니다.
 
 ## 8. 로컬 실행 방법
 
@@ -377,7 +377,7 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
 | 관리자 상품 등록 | /admin/products/new | 구현 완료 |
 | 관리자 상품 수정 | /admin/products/{productId}/edit | 구현 완료 |
 | 관리자 주문·배송 관리 | /admin/orders | PORK-19 작업 중 |
-| 관리자 통계 | /admin/statistics | PORK-43 구현 예정 |
+| 관리자 통계 | /admin/statistics | 구현 완료 (PORK-43) |
 
 API 서버 주소는 frontend의 src/lib/env.ts에서 공통 관리하며, src/lib/api.ts에서 /api/v1을 붙이고 ApiResponse의 content를 반환합니다. 환경변수에는 /api/v1을 중복하여 넣지 않습니다.
 
@@ -460,7 +460,7 @@ Base Path: `/api/v1`
 | Method | API | 설명 | Jira | 상태 |
 | --- | --- | --- | --- | --- |
 | GET | /api/v1/admin/statistics/sales | 매출 통계 조회 | PORK-41 | 구현 완료 |
-| GET | /api/v1/admin/statistics/top-products | 인기 상품 TOP 3 조회 | PORK-42 | 구현 완료 (이번 PR) |
+| GET | /api/v1/admin/statistics/top-products | 인기 상품 TOP 3 조회 | PORK-42 | 구현 완료 |
 
 #### 매출 통계 조회 (PORK-41)
 
@@ -548,7 +548,7 @@ GET /api/v1/admin/statistics/top-products?startDate=2026-11-29&endDate=2026-12-0
 - 조회 기간 역전 또는 최대 기간 초과는 HTTP 400 / 40005로 응답합니다.
 - 인기 원두 조회에는 period 파라미터를 사용하지 않습니다.
 
-관리자 통계 화면은 PORK-43에서 구현하며, 매출 통계 및 인기 원두 API를 동일 조회 기간으로 연동할 예정입니다.
+관리자 통계 화면은 PORK-43에서 구현했으며, 매출 통계 및 인기 원두 API를 동일 조회 기간으로 연동합니다.
 
 ## 10. 테스트 및 코드 품질 검사
 
@@ -595,7 +595,7 @@ pnpm typecheck
 pnpm build
 ```
 
-[Frontend CI](.github/workflows/frontend-ci.yml)는 frontend 관련 변경 또는 해당 워크플로 변경이 포함된 main 대상 PR 및 main push에서 위 검사를 실행합니다. 현재 별도의 백엔드 테스트·Checkstyle CI가 없으므로 백엔드 변경은 로컬 전체 Gradle 빌드로 검증합니다.
+[Frontend CI](.github/workflows/frontend-ci.yml)는 frontend 관련 변경 또는 해당 워크플로 변경이 포함된 main 대상 PR 및 main push에서 위 검사를 실행합니다. [Backend CI](.github/workflows/backend-ci.yml)는 backend 관련 변경 또는 해당 워크플로 변경이 포함된 main 대상 PR 및 main push에서 Gradle 빌드, Checkstyle 및 테스트를 실행합니다.
 
 API 실서버 연동은 Swagger UI 또는 HTTP 클라이언트를 활용해 확인합니다. 기존 로컬 DB 및 운영 데이터와 별도의 테스트 환경에서 검증합니다.
 
@@ -622,8 +622,8 @@ API 실서버 연동은 Swagger UI 또는 HTTP 클라이언트를 활용해 확�
 
 ## 13. 향후 업데이트
 
-- 매출 및 인기 원두 통계 API를 기반으로 관리자 통계 화면을 확장합니다.
-- PORK-43 관리자 통계 대시보드를 구현하고 매출·인기 원두 API와 연동합니다.
+- 관리자 통계 대시보드의 최종 시연 자료를 준비합니다.
+- 실제 배포 환경에서 매출 및 인기 원두 통계의 동작을 검증합니다.
 - 관리자 주문·배송 관리 화면은 관련 PR 병합 후 구현 상태를 갱신합니다.
 - 배송 집계 현황 통계는 별도 후속 범위로 검토합니다.
 - 각 도메인 구현이 완료되면 실제 구현 기능과 API를 기준으로 프로젝트 상태를 업데이트합니다.
