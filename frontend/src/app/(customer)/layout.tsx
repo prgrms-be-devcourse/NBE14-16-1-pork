@@ -3,6 +3,8 @@ import Link from 'next/link';
 
 import { CartProvider } from '@/lib/cart';
 
+import { OrderHistoryLink } from './_components/order-history-link';
+
 const GITHUB_URL = 'https://github.com/prgrms-be-devcourse/NBE14-16-1-pork';
 
 // 고객 페이지 공통 레이아웃: (customer) 라우트 그룹은 URL에 나타나지 않으므로 고객 화면은 "/"부터 시작한다
@@ -25,11 +27,7 @@ export default function CustomerLayout({ children }: LayoutProps<'/'>) {
 							className='h-5.5 w-auto lg:h-7.5'
 						/>
 					</Link>
-					<nav className='justify-self-end text-body-medium'>
-						<Link href='/orders' className='text-text-secondary hover:text-text-primary'>
-							주문 내역 조회
-						</Link>
-					</nav>
+					<OrderHistoryLink />
 				</div>
 			</header>
 			<main className='flex-1'>
