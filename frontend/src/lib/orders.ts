@@ -47,3 +47,7 @@ export function getOrder(orderId: number) {
 export function getOrders(email: string) {
 	return api<OrderHistory[]>(`/orders?${new URLSearchParams({ email })}`);
 }
+
+export function cancelOrder(orderId: number) {
+	return api<null>(`/orders/${orderId}`, { method: 'PATCH' });
+}
