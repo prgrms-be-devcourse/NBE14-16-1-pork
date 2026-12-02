@@ -26,8 +26,8 @@ public class AdminNotificationController {
 	@Operation(
 		summary = "주문 알림 구독",
 		description = "SSE 연결을 연다. 연결되면 connect 이벤트를, 새 주문이 생기면 order-created 이벤트를 보낸다.")
-	@GetMapping(value = "/subscribe", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	public SseEmitter subscribe() {
+	@GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+	public SseEmitter stream() {
 		return sseEmitterRegistry.subscribe();
 	}
 }

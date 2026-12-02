@@ -22,7 +22,7 @@ import com.gridsandcircles.notification.sse.SseEmitterRegistry;
 @ActiveProfiles("test")
 class AdminNotificationControllerTest {
 
-	private static final String SUBSCRIBE_URL = "/api/v1/admin/notifications/subscribe";
+	private static final String STREAM_URL = "/api/v1/admin/notifications/stream";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -31,14 +31,14 @@ class AdminNotificationControllerTest {
 	private SseEmitterRegistry sseEmitterRegistry;
 
 	private MvcResult subscribe() throws Exception {
-		return mockMvc.perform(get(SUBSCRIBE_URL).accept(MediaType.TEXT_EVENT_STREAM))
+		return mockMvc.perform(get(STREAM_URL).accept(MediaType.TEXT_EVENT_STREAM))
 			.andExpect(status().isOk())
 			.andExpect(request().asyncStarted())
 			.andReturn();
 	}
 
 	@Test
-	@DisplayName("GET /api/v1/admin/notifications/subscribe - SSE 연결을 열고 connect 이벤트를 보낸다")
+	@DisplayName("GET /api/v1/admin/notifications/stream - SSE 연결을 열고 connect 이벤트를 보낸다")
 	void subscribeSendsConnectEvent() throws Exception {
 		MvcResult result = subscribe();
 
