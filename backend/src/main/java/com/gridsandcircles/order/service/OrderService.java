@@ -3,6 +3,7 @@ package com.gridsandcircles.order.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
+import com.gridsandcircles.order.event.OrderCreatedEvent;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
@@ -29,11 +31,15 @@ public class OrderService {
 
 	private final OrderRepository orderRepository;
 	private final ProductRepository productRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public OrderCreateResponse create(OrderCreateRequest request) {
 		Order order = Order.create(
 			request.email(), request.address(), request.postcode(), toOrderLines(request.items()));
-		return OrderCreateResponse.from(orderRepository.save(order));
+		Order savedOrder = orderRepository.save(order);
+		// 알림은 리스너가 주문 저장(커밋) 뒤에 처리한다
+		eventPublisher.publishEvent(OrderCreatedEvent.from(savedOrder));
+		return OrderCreateResponse.from(savedOrder);
 	}
 
 	public OrderResponse update(Integer orderId, OrderUpdateRequest request) {

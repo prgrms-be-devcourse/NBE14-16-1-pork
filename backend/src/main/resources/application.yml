@@ -29,6 +29,13 @@ spring:
     deserialization:
       accept-float-as-int: false
 
+  # 기본 스케줄러 스레드는 1개라, SSE 하트비트 전송이 늦어지면 배송 집계도 함께 밀린다.
+  # 2개로 늘려 두 작업이 서로 기다리지 않게 한다.
+  task:
+    scheduling:
+      pool:
+        size: 2
+
 server:
   port: 8080
 
