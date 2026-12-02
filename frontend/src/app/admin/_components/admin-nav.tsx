@@ -16,7 +16,7 @@ function isActive(pathname: string | null, href: string) {
 
 function AdminMenuList({ pathname }: { pathname: string | null }) {
 	return (
-		<ul className='flex flex-col gap-2xs'>
+		<ul className='flex gap-2xs md:flex-col'>
 			{ADMIN_MENUS.map(({ href, label }) => {
 				const active = isActive(pathname, href);
 				return (

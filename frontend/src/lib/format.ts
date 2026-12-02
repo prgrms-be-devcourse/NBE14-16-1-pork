@@ -12,3 +12,11 @@ export function formatMonthDay(date: string) {
 export function formatDate(dateTime: string) {
 	return dateTime.slice(0, 10);
 }
+
+export function formatCount(count: number) {
+	return `${count.toLocaleString('ko-KR')}건`;
+}
+
+export function formatMonthDayTime(dateTime: string) {
+	return `${dateTime.slice(5, 10)} ${dateTime.slice(11, 16)}`;
+}
