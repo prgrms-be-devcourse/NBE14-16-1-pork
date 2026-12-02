@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 
 import { AdminNav, AdminNavFallback } from './_components/admin-nav';
+import { AdminNotifier } from './_components/admin-notifier';
 
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
 	return (
@@ -16,6 +17,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
 				</nav>
 			</aside>
 			<main className='min-w-0 flex-1 px-md py-lg md:px-2xl md:py-2xl'>{children}</main>
+			<AdminNotifier />
 		</div>
 	);
 }
