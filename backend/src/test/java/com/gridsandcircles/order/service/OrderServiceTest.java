@@ -20,6 +20,7 @@ import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderCutoffCalculator;
@@ -190,5 +191,50 @@ class OrderServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("주문 내역은 같은 이메일의 주문만 최신순으로, 대표 상품과 나머지 상품 수를 담아 반환한다")
+	void getOrders() {
+		Product columbia = saveProduct(5000);
+		Product brazil = productRepository.save(Product.builder().name("Brazil Serra").price(7000).build());
+		Integer firstId = orderService.create(request(new Item(brazil.getId(), 1))).orderId();
+		Integer secondId = orderService.create(
+			request(new Item(columbia.getId(), 2), new Item(brazil.getId(), 1))).orderId();
+		orderService.create(new OrderCreateRequest("Customer@example.com", "서울시 강남구 테헤란로 1", "06236",
+			List.of(new Item(columbia.getId(), 1))));
+		orderService.create(new OrderCreateRequest("other@example.com", "서울시 강남구 테헤란로 1", "06236",
+			List.of(new Item(columbia.getId(), 1))));
+		entityManager.flush();
+		entityManager.clear();
+
+		List<OrderHistoryResponse> responses = orderService.getOrders("customer@example.com");
+
+		assertThat(responses)
+			.extracting(OrderHistoryResponse::orderId, OrderHistoryResponse::representativeProductName,
+				OrderHistoryResponse::otherItemCount, OrderHistoryResponse::totalPrice)
+			.containsExactly(
+				tuple(secondId, "Columbia Nariño", 1, 17000),
+				tuple(firstId, "Brazil Serra", 0, 7000));
+		OrderHistoryResponse latest = responses.get(0);
+		assertThat(latest.address()).isEqualTo("서울시 강남구 테헤란로 1");
+		assertThat(latest.status()).isEqualTo(OrderStatus.PENDING);
+		assertThat(latest.createdAt()).isNotNull();
+		assertThat(latest.cutoffDate()).isEqualTo(OrderCutoffCalculator.calculateCutoffDate(latest.createdAt()));
+	}
+
+	@Test
+	@DisplayName("주문이 없는 이메일이면 빈 목록을 반환한다")
+	void getOrdersEmpty() {
+		assertThat(orderService.getOrders("nobody@example.com")).isEmpty();
+	}
+
+	@Test
+	@DisplayName("주문 내역 조회 이메일 형식이 틀리면 INVALID_EMAIL")
+	void getOrdersWithInvalidEmail() {
+		assertThatThrownBy(() -> orderService.getOrders("abc"))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_EMAIL);
 	}
 }
