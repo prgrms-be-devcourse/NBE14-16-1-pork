@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { APIError } from '@/lib/api';
-import { formatMonthDayTime, formatPrice } from '@/lib/format';
+import { formatKoreanMonthDayTime, formatPrice } from '@/lib/format';
 import { getOrders, type OrderHistory, type OrderStatus } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
@@ -127,7 +127,7 @@ function OrderCard({ order }: { order: OrderHistory }) {
 			<div className='flex items-start justify-between gap-md'>
 				<div className='flex min-w-0 flex-col gap-2xs'>
 					<p className='text-body-small text-text-secondary'>
-						{formatMonthDayTime(order.createdAt)} · 주문번호 #{order.orderId}
+						{formatKoreanMonthDayTime(order.createdAt)} · 주문번호 #{order.orderId}
 					</p>
 					<p className='text-heading-h4'>{title}</p>
 					<p className='text-body-small text-text-secondary'>{order.address}</p>
