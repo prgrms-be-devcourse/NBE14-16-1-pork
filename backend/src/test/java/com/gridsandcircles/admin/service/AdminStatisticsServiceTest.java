@@ -17,11 +17,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 import com.gridsandcircles.admin.dto.SalesPeriodResponse;
 import com.gridsandcircles.admin.dto.SalesStatisticsResponse;
+import com.gridsandcircles.admin.dto.TopProductResponse;
 import com.gridsandcircles.admin.repository.AdminStatisticsRepository;
+import com.gridsandcircles.admin.repository.AdminTopProductRepository;
 import com.gridsandcircles.admin.repository.DailySalesProjection;
+import com.gridsandcircles.admin.repository.TopProductProjection;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 
@@ -33,6 +37,9 @@ class AdminStatisticsServiceTest {
 
 	@Mock
 	private AdminStatisticsRepository adminStatisticsRepository;
+
+	@Mock
+	private AdminTopProductRepository adminTopProductRepository;
 
 	@InjectMocks
 	private AdminStatisticsService adminStatisticsService;
@@ -233,6 +240,128 @@ class AdminStatisticsServiceTest {
 	@DisplayName("유효하지 않은 집계 단위는 40001 예외가 발생한다")
 	void rejectInvalidPeriod(String period) {
 		assertInvalid(START_DATE, END_DATE, period, ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("인기 원두 TOP 3를 판매량 순서 그대로 응답 DTO로 변환한다")
+	void getTopProducts() {
+		givenTopProducts(START_DATE, END_DATE,
+			topProduct(2, "Columbia", 12L),
+			topProduct(7, "Brazil", 12L),
+			topProduct(4, "Ethiopia", 6L));
+
+		List<TopProductResponse> result = adminStatisticsService.getTopProducts(START_DATE, END_DATE);
+
+		assertThat(result).containsExactly(
+			new TopProductResponse(2, "Columbia", 12L),
+			new TopProductResponse(7, "Brazil", 12L),
+			new TopProductResponse(4, "Ethiopia", 6L));
+
+		then(adminTopProductRepository).should().findTopProducts(
+			START_DATE.atStartOfDay(), END_DATE.plusDays(1).atStartOfDay(), PageRequest.of(0, 3));
+		then(adminTopProductRepository).shouldHaveNoMoreInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("판매 상품이 3개 미만이면 조회된 상품만 반환한다")
+	void getTopProductsWithFewerThanThree() {
+		givenTopProducts(START_DATE, START_DATE,
+			topProduct(1, "Columbia", 5L),
+			topProduct(2, "Brazil", 2L));
+
+		assertThat(adminStatisticsService.getTopProducts(START_DATE, START_DATE)).containsExactly(
+			new TopProductResponse(1, "Columbia", 5L),
+			new TopProductResponse(2, "Brazil", 2L));
+
+		then(adminTopProductRepository).should().findTopProducts(
+			START_DATE.atStartOfDay(), START_DATE.plusDays(1).atStartOfDay(), PageRequest.of(0, 3));
+	}
+
+	@Test
+	@DisplayName("유효 판매 상품이 없으면 빈 목록을 반환한다")
+	void getTopProductsWithoutSales() {
+		givenTopProducts(START_DATE, END_DATE);
+
+		assertThat(adminStatisticsService.getTopProducts(START_DATE, END_DATE)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("Integer 범위를 초과하는 판매량을 Long 범위로 보존한다")
+	void getTopProductsWithLargeQuantity() {
+		givenTopProducts(START_DATE, END_DATE, topProduct(1, "Columbia", 3_000_000_000L));
+
+		assertThat(adminStatisticsService.getTopProducts(START_DATE, END_DATE)).containsExactly(
+			new TopProductResponse(1, "Columbia", 3_000_000_000L));
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 시작일 누락 시 40001 예외가 발생한다")
+	void rejectTopProductsMissingStartDate() {
+		assertInvalidTopProducts(null, END_DATE, ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 종료일 누락 시 40001 예외가 발생한다")
+	void rejectTopProductsMissingEndDate() {
+		assertInvalidTopProducts(START_DATE, null, ErrorCode.INVALID_REQUEST);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 기간이 역전되면 40005 예외가 발생한다")
+	void rejectTopProductsReversedDateRange() {
+		assertInvalidTopProducts(END_DATE, START_DATE, ErrorCode.INVALID_DATE_RANGE);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회는 양 끝을 포함한 366일을 허용한다")
+	void allowTopProducts366Days() {
+		LocalDate startDate = LocalDate.of(2024, 1, 1);
+		LocalDate endDate = LocalDate.of(2024, 12, 31);
+		givenTopProducts(startDate, endDate);
+
+		assertThat(adminStatisticsService.getTopProducts(startDate, endDate)).isEmpty();
+
+		then(adminTopProductRepository).should().findTopProducts(
+			startDate.atStartOfDay(), endDate.plusDays(1).atStartOfDay(), PageRequest.of(0, 3));
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 기간이 366일을 초과하면 40005 예외가 발생한다")
+	void rejectTopProducts367Days() {
+		assertInvalidTopProducts(
+			LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1), ErrorCode.INVALID_DATE_RANGE);
+	}
+
+	@Test
+	@DisplayName("종료일 다음 날을 계산할 수 없으면 인기 원두를 조회하지 않는다")
+	void rejectTopProductsUnrepresentableEndDate() {
+		assertInvalidTopProducts(LocalDate.MAX, LocalDate.MAX, ErrorCode.INVALID_DATE_RANGE);
+	}
+
+	private void givenTopProducts(LocalDate startDate, LocalDate endDate, TopProductProjection... projections) {
+		given(adminTopProductRepository.findTopProducts(
+			startDate.atStartOfDay(), endDate.plusDays(1).atStartOfDay(), PageRequest.of(0, 3)))
+			.willReturn(List.of(projections));
+	}
+
+	private TopProductProjection topProduct(int productId, String productName, long totalQuantity) {
+		TopProductProjection projection = mock(TopProductProjection.class);
+
+		given(projection.getProductId()).willReturn(productId);
+		given(projection.getProductName()).willReturn(productName);
+		given(projection.getTotalQuantity()).willReturn(totalQuantity);
+
+		return projection;
+	}
+
+	private void assertInvalidTopProducts(LocalDate startDate, LocalDate endDate, ErrorCode errorCode) {
+		assertThatThrownBy(() -> adminStatisticsService.getTopProducts(startDate, endDate))
+			.isInstanceOfSatisfying(BusinessException.class,
+				exception -> assertThat(exception.getErrorCode()).isEqualTo(errorCode));
+
+		then(adminTopProductRepository).shouldHaveNoInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
 	}
 
 	private void givenSales(LocalDate startDate, LocalDate endDate, DailySalesProjection... projections) {
