@@ -25,6 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +35,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
+import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.service.OrderService;
 
@@ -162,6 +164,16 @@ class OrderControllerTest {
 		mockMvc.perform(patch("/api/v1/orders/999"))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value(40402));
+	}
+
+	@Test
+	@DisplayName("PATCH /api/v1/orders/{orderId} - 다른 요청과 겹쳐 주문이 먼저 바뀌었으면 409(40904)를 반환한다")
+	void cancelWithConcurrentChange() throws Exception {
+		willThrow(new ObjectOptimisticLockingFailureException(Order.class, 101)).given(orderService).cancel(101);
+
+		mockMvc.perform(patch("/api/v1/orders/101"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40904));
 	}
 
 	@Test
