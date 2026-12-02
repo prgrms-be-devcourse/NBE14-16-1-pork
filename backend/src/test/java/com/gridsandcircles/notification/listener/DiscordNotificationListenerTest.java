@@ -1,7 +1,7 @@
 package com.gridsandcircles.notification.listener;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.ResourceAccessException;
 
 import com.gridsandcircles.global.config.JpaAuditingConfig;
+import com.gridsandcircles.notification.discord.DiscordMessage;
 import com.gridsandcircles.notification.discord.DiscordWebhookClient;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateRequest.Item;
@@ -121,7 +122,7 @@ class DiscordNotificationListenerTest {
 			status.setRollbackOnly();
 		});
 
-		verify(discordWebhookClient, never()).send(anyString());
+		verify(discordWebhookClient, never()).send(any());
 	}
 
 	@Test
@@ -131,13 +132,13 @@ class DiscordNotificationListenerTest {
 
 		orderService.create(request());
 
-		verify(discordWebhookClient, never()).send(anyString());
+		verify(discordWebhookClient, never()).send(any());
 	}
 
 	@Test
 	@DisplayName("Discord 전송이 실패해도 주문은 저장된다")
 	void orderSucceedsWhenDiscordFails() {
-		willThrow(new ResourceAccessException("timeout")).given(discordWebhookClient).send(anyString());
+		willThrow(new ResourceAccessException("timeout")).given(discordWebhookClient).send(any());
 
 		OrderCreateResponse response = orderService.create(request());
 
@@ -145,36 +146,26 @@ class DiscordNotificationListenerTest {
 	}
 
 	@Test
-	@DisplayName("알림 메시지에는 이메일 일부를 가리고 총액과 주문 시각을 담는다")
-	void messageMasksEmail() {
-		OrderCreatedEvent event = new OrderCreatedEvent(7, "customer@example.com", 34000,
-			LocalDateTime.of(2026, 12, 2, 8, 58, 41));
-
-		assertThat(DiscordNotificationListener.message(event)).isEqualTo("""
-			[새 주문] #7
-			이메일: cu***@example.com
-			총액: 34,000원
-			주문 시각: 2026-12-02 08:58""");
-	}
-
-	@Test
-	@DisplayName("주문 수정·취소·배송 집계 메시지를 만든다")
-	void otherMessages() {
+	@DisplayName("알림 종류별로 제목·색을 나누고, 이메일 일부를 가린 내용을 만든다")
+	void messages() {
+		assertThat(DiscordNotificationListener.message(new OrderCreatedEvent(7, "customer@example.com", 34000,
+			LocalDateTime.of(2026, 12, 2, 8, 58, 41))))
+			.isEqualTo(new DiscordMessage("새 주문 #7", """
+				**이메일** cu***@example.com
+				**총액** 34,000원
+				**주문 시각** 2026-12-02 08:58""", 0x2ECC71));
 		assertThat(DiscordNotificationListener.message(new OrderUpdatedEvent(7, "customer@example.com", 34000, 41000)))
-			.isEqualTo("""
-				[주문 수정] #7
-				이메일: cu***@example.com
-				총액: 34,000원 → 41,000원""");
+			.isEqualTo(new DiscordMessage("주문 수정 #7", """
+				**이메일** cu***@example.com
+				**총액** 34,000원 → 41,000원""", 0x3498DB));
 		assertThat(DiscordNotificationListener.message(new OrderCanceledEvent(7, "customer@example.com", 34000)))
-			.isEqualTo("""
-				[주문 취소] #7
-				이메일: cu***@example.com
-				취소 금액: 34,000원""");
+			.isEqualTo(new DiscordMessage("주문 취소 #7", """
+				**이메일** cu***@example.com
+				**취소 금액** 34,000원""", 0xE74C3C));
 		assertThat(DiscordNotificationListener.message(
 			new ShipmentsMergedEvent(LocalDate.of(2026, 12, 2), 12, 8, 412000)))
-			.isEqualTo("""
-				[배송 집계] 2026-12-02 마감분
-				주문 12건 → 배송 8건
-				총 주문 금액: 412,000원""");
+			.isEqualTo(new DiscordMessage("배송 집계 2026-12-02 마감분", """
+				**주문** 12건 → **배송** 8건
+				**총 주문 금액** 412,000원""", 0x8D6E63));
 	}
 }

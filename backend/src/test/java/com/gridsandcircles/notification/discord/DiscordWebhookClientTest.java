@@ -40,16 +40,18 @@ class DiscordWebhookClientTest {
 	}
 
 	@Test
-	@DisplayName("웹훅 주소로 content를 담은 JSON을 POST한다")
-	void sendPostsContent() throws IOException {
+	@DisplayName("웹훅 주소로 제목·내용·색을 담은 임베드 JSON을 POST한다")
+	void sendPostsEmbed() throws IOException {
 		AtomicReference<String> body = new AtomicReference<>();
 		AtomicReference<String> contentType = new AtomicReference<>();
 		DiscordWebhookClient client = new DiscordWebhookClient(startServer(204, body, contentType));
 
-		client.send("[새 주문] #1");
+		client.send(new DiscordMessage("새 주문 #1", "**총액** 10,000원", 0x2ECC71));
 
 		assertThat(contentType.get()).startsWith("application/json");
-		assertThat(body.get()).isEqualTo("{\"content\":\"[새 주문] #1\"}");
+		assertThat(body.get())
+			.startsWith("{\"embeds\":[{")
+			.contains("\"title\":\"새 주문 #1\"", "\"description\":\"**총액** 10,000원\"", "\"color\":3066993");
 	}
 
 	@Test
@@ -58,7 +60,8 @@ class DiscordWebhookClientTest {
 		DiscordWebhookClient client = new DiscordWebhookClient(
 			startServer(500, new AtomicReference<>(), new AtomicReference<>()));
 
-		assertThatThrownBy(() -> client.send("[새 주문] #1")).isInstanceOf(RestClientException.class);
+		assertThatThrownBy(() -> client.send(new DiscordMessage("새 주문 #1", "**총액** 10,000원", 0)))
+			.isInstanceOf(RestClientException.class);
 	}
 
 	@Test
