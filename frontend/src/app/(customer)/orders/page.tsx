@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { APIError } from '@/lib/api';
@@ -140,7 +141,18 @@ function OrderCard({ order }: { order: OrderHistory }) {
 			</div>
 			<div className='flex items-start justify-between gap-md border-t border-divider pt-sm'>
 				<p className='text-heading-h3 tabular-nums'>{formatPrice(order.totalPrice)}</p>
-				{order.status === 'PENDING' && <CancelOrderButton orderId={order.orderId} />}
+				{order.status === 'PENDING' && (
+					<div className='flex items-start gap-xs'>
+						<Button asChild variant='outline' size='sm'>
+							<Link
+								href={`/orders/${order.orderId}/edit`}
+								aria-label={`주문 #${order.orderId} 수정`}>
+								주문 수정
+							</Link>
+						</Button>
+						<CancelOrderButton orderId={order.orderId} />
+					</div>
+				)}
 			</div>
 		</li>
 	);
