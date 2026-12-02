@@ -14,14 +14,21 @@ type CartContextValue = {
 	items: CartItem[];
 	// 이미 담긴 상품이면 수량을 더하고, 상품명·가격은 방금 담은 최신 값으로 바꾼다
 	addItem: (item: CartItem) => void;
+	changeQuantity: (productId: number, quantity: number) => void;
 	removeItem: (productId: number) => void;
 	clearItems: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
-	const [items, setItems] = useState<CartItem[]>([]);
+export function CartProvider({
+	initialItems = [],
+	children,
+}: {
+	initialItems?: CartItem[];
+	children: React.ReactNode;
+}) {
+	const [items, setItems] = useState(initialItems);
 
 	const addItem = useCallback((item: CartItem) => {
 		setItems((prev) => {
@@ -36,6 +43,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 		});
 	}, []);
 
+	const changeQuantity = useCallback((productId: number, quantity: number) => {
+		setItems((prev) =>
+			prev.map((cartItem) =>
+				cartItem.productId === productId ? { ...cartItem, quantity } : cartItem
+			)
+		);
+	}, []);
+
 	const removeItem = useCallback((productId: number) => {
 		setItems((prev) => prev.filter((cartItem) => cartItem.productId !== productId));
 	}, []);
@@ -43,8 +58,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 	const clearItems = useCallback(() => setItems([]), []);
 
 	const value = useMemo(
-		() => ({ items, addItem, removeItem, clearItems }),
-		[items, addItem, removeItem, clearItems]
+		() => ({ items, addItem, changeQuantity, removeItem, clearItems }),
+		[items, addItem, changeQuantity, removeItem, clearItems]
 	);
 
 	return <CartContext value={value}>{children}</CartContext>;
