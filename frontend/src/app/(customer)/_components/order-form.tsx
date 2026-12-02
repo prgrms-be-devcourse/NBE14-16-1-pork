@@ -17,10 +17,10 @@ type OrderFieldProps = {
 	maxLength: number;
 } & Pick<
 	React.ComponentProps<'input'>,
-	'type' | 'autoComplete' | 'inputMode' | 'pattern' | 'title'
+	'type' | 'autoComplete' | 'inputMode' | 'pattern' | 'title' | 'defaultValue'
 >;
 
-function OrderField({ name, label, ...inputProps }: OrderFieldProps) {
+export function OrderField({ name, label, ...inputProps }: OrderFieldProps) {
 	return (
 		<label className='flex flex-col gap-1.5'>
 			<span className='text-body-medium'>{label}</span>

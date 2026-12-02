@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { APIError } from '@/lib/api';
@@ -6,6 +7,7 @@ import { formatKoreanMonthDayTime, formatPrice } from '@/lib/format';
 import { getOrders, type OrderHistory, type OrderStatus } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
+import { CancelOrderButton } from './_components/cancel-order-button';
 import { OrderHistoryErrorBoundary } from './_components/order-history-error-boundary';
 
 const INVALID_EMAIL_CODE = 40002;
@@ -137,9 +139,21 @@ function OrderCard({ order }: { order: OrderHistory }) {
 					{badge.label}
 				</span>
 			</div>
-			<p className='border-t border-divider pt-sm text-heading-h3 tabular-nums'>
-				{formatPrice(order.totalPrice)}
-			</p>
+			<div className='flex items-start justify-between gap-md border-t border-divider pt-sm'>
+				<p className='text-heading-h3 tabular-nums'>{formatPrice(order.totalPrice)}</p>
+				{order.status === 'PENDING' && (
+					<div className='flex items-start gap-xs'>
+						<Button asChild variant='outline' size='sm'>
+							<Link
+								href={`/orders/${order.orderId}/edit`}
+								aria-label={`주문 #${order.orderId} 수정`}>
+								주문 수정
+							</Link>
+						</Button>
+						<CancelOrderButton orderId={order.orderId} />
+					</div>
+				)}
+			</div>
 		</li>
 	);
 }

@@ -47,3 +47,13 @@ export function getOrder(orderId: number) {
 export function getOrders(email: string) {
 	return api<OrderHistory[]>(`/orders?${new URLSearchParams({ email })}`);
 }
+
+export function cancelOrder(orderId: number) {
+	return api<null>(`/orders/${orderId}`, { method: 'PATCH' });
+}
+
+export type OrderUpdateRequest = Omit<OrderCreateRequest, 'email'>;
+
+export function updateOrder(orderId: number, request: OrderUpdateRequest) {
+	return api<Order>(`/orders/${orderId}`, { method: 'PUT', body: JSON.stringify(request) });
+}
