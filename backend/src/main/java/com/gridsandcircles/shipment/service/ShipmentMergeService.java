@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.gridsandcircles.order.entity.OrderCutoffCalculator;
 import com.gridsandcircles.order.entity.OrderStatus;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.shipment.entity.Shipment;
+import com.gridsandcircles.shipment.event.ShipmentsMergedEvent;
 import com.gridsandcircles.shipment.repository.ShipmentRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ public class ShipmentMergeService {
 
 	private final OrderRepository orderRepository;
 	private final ShipmentRepository shipmentRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional
 	public int merge(LocalDate cutoffDate, LocalDateTime now) {
@@ -50,6 +53,11 @@ public class ShipmentMergeService {
 			order.confirmShipment(shipment, now);
 		}
 
+		if (!orders.isEmpty()) {
+			long totalPrice = orders.stream().mapToLong(Order::getTotalPrice).sum();
+			eventPublisher.publishEvent(
+				new ShipmentsMergedEvent(cutoffDate, orders.size(), shipments.size(), totalPrice));
+		}
 		return orders.size();
 	}
 
