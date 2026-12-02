@@ -3,6 +3,7 @@ package com.gridsandcircles.global.exception;
 import java.util.stream.Collectors;
 
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -50,6 +51,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.collect(Collectors.joining(", "));
 		return ResponseEntity.badRequest()
 			.body(ApiResponse.fail(ErrorCode.INVALID_REQUEST, message));
+	}
+
+	@ExceptionHandler(OptimisticLockingFailureException.class)
+	public ResponseEntity<ApiResponse<Void>> handleOptimisticLockingFailure(
+		OptimisticLockingFailureException exception) {
+		log.warn("OptimisticLockingFailureException: {}", exception.getMessage());
+		ErrorCode errorCode = ErrorCode.INVALID_ORDER_STATUS;
+		return ResponseEntity.status(errorCode.getStatus())
+			.body(ApiResponse.fail(errorCode));
 	}
 
 	@ExceptionHandler(Exception.class)
