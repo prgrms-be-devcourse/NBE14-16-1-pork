@@ -1,4 +1,5 @@
-// 관리자 메인 페이지 (/admin): 화면 작업 전 자리 표시용
+import { redirect } from 'next/navigation';
+
 export default function AdminHomePage() {
-	return <h1 className='text-heading-h2'>관리자 메인</h1>;
+	redirect('/admin/orders');
 }
