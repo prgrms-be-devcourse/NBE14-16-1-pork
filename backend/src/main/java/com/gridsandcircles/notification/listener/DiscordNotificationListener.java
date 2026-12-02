@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.gridsandcircles.notification.discord.DiscordMessage;
 import com.gridsandcircles.notification.discord.DiscordWebhookClient;
 import com.gridsandcircles.order.event.OrderCanceledEvent;
 import com.gridsandcircles.order.event.OrderCreatedEvent;
@@ -24,6 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 public class DiscordNotificationListener {
 
 	private static final DateTimeFormatter CREATED_AT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+	private static final int GREEN = 0x2ECC71;
+	private static final int BLUE = 0x3498DB;
+	private static final int RED = 0xE74C3C;
+	private static final int BROWN = 0x8D6E63;
 
 	private final DiscordWebhookClient discordWebhookClient;
 
@@ -51,41 +56,37 @@ public class DiscordNotificationListener {
 		send("shipmentsMerged", message(event));
 	}
 
-	static String message(OrderCreatedEvent event) {
-		return String.join("\n",
-			"[새 주문] #" + event.orderId(),
-			"이메일: " + maskEmail(event.email()),
-			"총액: " + won(event.totalPrice()),
-			"주문 시각: " + event.createdAt().format(CREATED_AT_FORMAT));
+	static DiscordMessage message(OrderCreatedEvent event) {
+		return new DiscordMessage("새 주문 #" + event.orderId(), String.join("\n",
+			"**이메일** " + maskEmail(event.email()),
+			"**총액** " + won(event.totalPrice()),
+			"**주문 시각** " + event.createdAt().format(CREATED_AT_FORMAT)), GREEN);
 	}
 
-	static String message(OrderUpdatedEvent event) {
-		return String.join("\n",
-			"[주문 수정] #" + event.orderId(),
-			"이메일: " + maskEmail(event.email()),
-			"총액: " + won(event.previousTotalPrice()) + " → " + won(event.totalPrice()));
+	static DiscordMessage message(OrderUpdatedEvent event) {
+		return new DiscordMessage("주문 수정 #" + event.orderId(), String.join("\n",
+			"**이메일** " + maskEmail(event.email()),
+			"**총액** " + won(event.previousTotalPrice()) + " → " + won(event.totalPrice())), BLUE);
 	}
 
-	static String message(OrderCanceledEvent event) {
-		return String.join("\n",
-			"[주문 취소] #" + event.orderId(),
-			"이메일: " + maskEmail(event.email()),
-			"취소 금액: " + won(event.totalPrice()));
+	static DiscordMessage message(OrderCanceledEvent event) {
+		return new DiscordMessage("주문 취소 #" + event.orderId(), String.join("\n",
+			"**이메일** " + maskEmail(event.email()),
+			"**취소 금액** " + won(event.totalPrice())), RED);
 	}
 
-	static String message(ShipmentsMergedEvent event) {
-		return String.join("\n",
-			"[배송 집계] " + event.cutoffDate() + " 마감분",
-			"주문 " + event.orderCount() + "건 → 배송 " + event.shipmentCount() + "건",
-			"총 주문 금액: " + won(event.totalPrice()));
+	static DiscordMessage message(ShipmentsMergedEvent event) {
+		return new DiscordMessage("배송 집계 " + event.cutoffDate() + " 마감분", String.join("\n",
+			"**주문** " + event.orderCount() + "건 → **배송** " + event.shipmentCount() + "건",
+			"**총 주문 금액** " + won(event.totalPrice())), BROWN);
 	}
 
-	private void send(String type, String content) {
+	private void send(String type, DiscordMessage message) {
 		if (!discordWebhookClient.isEnabled()) {
 			return;
 		}
 		try {
-			discordWebhookClient.send(content);
+			discordWebhookClient.send(message);
 		} catch (RuntimeException e) {
 			log.warn("Discord 알림 전송 실패: type={}, cause={}", type, e.getClass().getSimpleName());
 		}

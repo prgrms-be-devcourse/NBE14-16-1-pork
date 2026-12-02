@@ -1,6 +1,7 @@
 package com.gridsandcircles.notification.discord;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -29,11 +30,15 @@ public class DiscordWebhookClient {
 		return !webhookUrl.isBlank();
 	}
 
-	public void send(String content) {
+	public void send(DiscordMessage message) {
+		Map<String, Object> embed = Map.of(
+			"title", message.title(),
+			"description", message.description(),
+			"color", message.color());
 		restClient.post()
 			.uri(webhookUrl)
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(Map.of("content", content))
+			.body(Map.of("embeds", List.of(embed)))
 			.retrieve()
 			.toBodilessEntity();
 	}
