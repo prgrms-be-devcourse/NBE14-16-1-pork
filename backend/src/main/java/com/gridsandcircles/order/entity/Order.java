@@ -217,7 +217,7 @@ public class Order extends BaseTimeEntity {
 		}
 	}
 
-	private static void validateEmail(String email) {
+	public static void validateEmail(String email) {
 		if (email == null || email.length() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matcher(email).matches()) {
 			throw new BusinessException(ErrorCode.INVALID_EMAIL);
 		}

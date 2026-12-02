@@ -1,5 +1,7 @@
 package com.gridsandcircles.order.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,11 +11,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gridsandcircles.global.response.ApiResponse;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.service.OrderService;
@@ -35,6 +39,12 @@ public class OrderController {
 	@PostMapping
 	public ResponseEntity<ApiResponse<OrderCreateResponse>> create(@Valid @RequestBody OrderCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(orderService.create(request)));
+	}
+
+	@Operation(summary = "주문 내역 조회", description = "주문할 때 입력한 이메일과 같은 주문을 최신순으로 조회한다. 없으면 빈 목록.")
+	@GetMapping
+	public ResponseEntity<ApiResponse<List<OrderHistoryResponse>>> getOrders(@RequestParam String email) {
+		return ResponseEntity.ok(ApiResponse.ok(orderService.getOrders(email)));
 	}
 
 	@Operation(summary = "주문 상세 조회", description = "주문 당시 단가 기준으로 주문 상세를 조회한다. 없는 주문이면 40402.")

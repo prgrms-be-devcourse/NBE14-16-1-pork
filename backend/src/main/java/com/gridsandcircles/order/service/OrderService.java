@@ -11,6 +11,7 @@ import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateRequest;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
@@ -72,6 +73,14 @@ public class OrderService {
 	private List<OrderLine> toOrderLines(List<OrderCreateRequest.Item> items) {
 		return items.stream()
 			.map(item -> new OrderLine(findProduct(item.productId()), item.quantity()))
+			.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<OrderHistoryResponse> getOrders(String email) {
+		Order.validateEmail(email);
+		return orderRepository.findAllByEmailOrderByIdDesc(email).stream()
+			.map(OrderHistoryResponse::from)
 			.toList();
 	}
 

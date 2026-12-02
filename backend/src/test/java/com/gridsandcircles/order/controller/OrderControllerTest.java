@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
 import com.gridsandcircles.order.dto.OrderCreateResponse;
+import com.gridsandcircles.order.dto.OrderHistoryResponse;
 import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderStatus;
@@ -219,5 +220,45 @@ class OrderControllerTest {
 		mockMvc.perform(get("/api/v1/orders/abc"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40001));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders?email= - 이메일의 주문 내역 목록을 반환한다")
+	void getOrders() throws Exception {
+		given(orderService.getOrders("customer@example.com")).willReturn(List.of(new OrderHistoryResponse(
+			102, LocalDateTime.of(2026, 11, 30, 13, 0), "Columbia Nariño", 1, "서울시 강남구 테헤란로 1", 16000,
+			OrderStatus.CANCELED, LocalDate.of(2026, 11, 30))));
+
+		mockMvc.perform(get("/api/v1/orders").param("email", "customer@example.com"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content[0].orderId").value(102))
+			.andExpect(jsonPath("$.content[0].createdAt").exists())
+			.andExpect(jsonPath("$.content[0].representativeProductName").value("Columbia Nariño"))
+			.andExpect(jsonPath("$.content[0].otherItemCount").value(1))
+			.andExpect(jsonPath("$.content[0].address").value("서울시 강남구 테헤란로 1"))
+			.andExpect(jsonPath("$.content[0].totalPrice").value(16000))
+			.andExpect(jsonPath("$.content[0].status").value("CANCELED"))
+			.andExpect(jsonPath("$.content[0].cutoffDate").value("2026-11-30"));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders - 이메일 파라미터가 없으면 400과 40001을 반환한다")
+	void getOrdersWithoutEmail() throws Exception {
+		mockMvc.perform(get("/api/v1/orders"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+
+		verify(orderService, never()).getOrders(any());
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/orders?email= - 이메일 형식이 틀리면 400과 40002를 반환한다")
+	void getOrdersWithInvalidEmail() throws Exception {
+		given(orderService.getOrders("abc")).willThrow(new BusinessException(ErrorCode.INVALID_EMAIL));
+
+		mockMvc.perform(get("/api/v1/orders").param("email", "abc"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40002));
 	}
 }
