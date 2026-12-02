@@ -3,6 +3,7 @@ package com.gridsandcircles.admin.controller;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import org.springframework.http.MediaType;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gridsandcircles.admin.dto.SalesStatisticsResponse;
+import com.gridsandcircles.admin.dto.TopProductResponse;
 import com.gridsandcircles.admin.service.AdminStatisticsService;
 import com.gridsandcircles.global.exception.BusinessException;
 import com.gridsandcircles.global.exception.ErrorCode;
@@ -64,6 +66,34 @@ public class AdminStatisticsController {
 	) {
 		SalesStatisticsResponse response = adminStatisticsService.getSales(
 			parseDate(startDate), parseDate(endDate), period);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "인기 원두 TOP 3 조회",
+		description = "취소 주문을 제외하고 주문 접수일 기준 상품별 판매 수량을 집계한다. "
+			+ "판매량 내림차순, 상품 ID 오름차순으로 최대 3개 상품을 반환한다.")
+	@ApiResponses({
+		@io.swagger.v3.oas.annotations.responses.ApiResponse(
+			responseCode = "200", description = "정상 조회", useReturnTypeSchema = true),
+		@io.swagger.v3.oas.annotations.responses.ApiResponse(
+			responseCode = "400", description = "40001: 잘못된 요청, 40005: 잘못된 조회 기간",
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+				schema = @Schema(implementation = ApiResponse.class)))
+	})
+	@GetMapping(value = "/top-products", produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ApiResponse<List<TopProductResponse>>> getTopProducts(
+		@Parameter(description = "조회 시작일 (yyyy-MM-dd)", required = true,
+			schema = @Schema(type = "string", format = "date", example = "2026-11-29",
+				pattern = "^" + DATE_FORMAT_PATTERN + "$"))
+		@RequestParam(name = "startDate") String startDate,
+		@Parameter(description = "조회 종료일 (yyyy-MM-dd, 이날 포함)", required = true,
+			schema = @Schema(type = "string", format = "date", example = "2026-12-01",
+				pattern = "^" + DATE_FORMAT_PATTERN + "$"))
+		@RequestParam(name = "endDate") String endDate
+	) {
+		List<TopProductResponse> response = adminStatisticsService.getTopProducts(
+			parseDate(startDate), parseDate(endDate));
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

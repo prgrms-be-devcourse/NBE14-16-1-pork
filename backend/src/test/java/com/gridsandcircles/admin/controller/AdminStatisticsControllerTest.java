@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,7 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.gridsandcircles.admin.repository.AdminStatisticsRepository;
+import com.gridsandcircles.admin.repository.AdminTopProductRepository;
 import com.gridsandcircles.admin.repository.DailySalesProjection;
+import com.gridsandcircles.admin.repository.TopProductProjection;
 
 @SpringBootTest(properties = {
 	"spring.datasource.url=jdbc:h2:mem:pork41_controller_test;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -45,6 +48,10 @@ class AdminStatisticsControllerTest {
 	private static final String OPEN_API_OPERATION =
 		"$['paths']['/api/v1/admin/statistics/sales']['get']";
 
+	private static final String TOP_URL = "/api/v1/admin/statistics/top-products";
+	private static final String TOP_OPEN_API_OPERATION =
+		"$['paths']['/api/v1/admin/statistics/top-products']['get']";
+
 	private static final LocalDate START_DATE = LocalDate.of(2026, 11, 29);
 	private static final LocalDate END_DATE = LocalDate.of(2026, 12, 1);
 
@@ -53,6 +60,9 @@ class AdminStatisticsControllerTest {
 
 	@MockitoBean
 	private AdminStatisticsRepository adminStatisticsRepository;
+
+	@MockitoBean
+	private AdminTopProductRepository adminTopProductRepository;
 
 	@Test
 	@DisplayName("일별 매출을 공통 응답 형식으로 반환하고 주문이 없는 날짜를 0으로 채운다")
@@ -284,6 +294,239 @@ class AdminStatisticsControllerTest {
 			.andExpect(jsonPath(OPEN_API_OPERATION + ".responses['400']").exists());
 
 		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("인기 원두 TOP 3를 공통 응답 형식과 판매량 순서대로 반환한다")
+	void getTopProducts() throws Exception {
+		givenTopProducts(START_DATE, END_DATE,
+			topProjection(2, "Columbia", 120L),
+			topProjection(7, "Brazil", 120L),
+			topProjection(4, "Ethiopia", 80L));
+
+		mockMvc.perform(topRequest(START_DATE.toString(), END_DATE.toString())
+				.header(HttpHeaders.ORIGIN, "http://localhost:3000"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(
+				HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"))
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content").isArray())
+			.andExpect(jsonPath("$.content.length()").value(3))
+			.andExpect(jsonPath("$.content[0].productId").value(2))
+			.andExpect(jsonPath("$.content[0].productName").value("Columbia"))
+			.andExpect(jsonPath("$.content[0].totalQuantity").value(120))
+			.andExpect(jsonPath("$.content[1].productId").value(7))
+			.andExpect(jsonPath("$.content[1].productName").value("Brazil"))
+			.andExpect(jsonPath("$.content[1].totalQuantity").value(120))
+			.andExpect(jsonPath("$.content[2].productId").value(4))
+			.andExpect(jsonPath("$.content[2].productName").value("Ethiopia"))
+			.andExpect(jsonPath("$.content[2].totalQuantity").value(80));
+
+		then(adminTopProductRepository).should().findTopProducts(
+			START_DATE.atStartOfDay(), END_DATE.plusDays(1).atStartOfDay(),
+			PageRequest.of(0, 3));
+
+		then(adminTopProductRepository).shouldHaveNoMoreInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("판매 상품이 3개 미만이면 조회된 상품만 반환한다")
+	void getFewerTopProducts() throws Exception {
+		givenTopProducts(START_DATE, END_DATE,
+			topProjection(1, "Columbia", 5L));
+
+		mockMvc.perform(topRequest(START_DATE.toString(), END_DATE.toString()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.length()").value(1))
+			.andExpect(jsonPath("$.content[0].productId").value(1))
+			.andExpect(jsonPath("$.content[0].totalQuantity").value(5));
+	}
+
+	@Test
+	@DisplayName("판매 이력이 없으면 null이 아닌 빈 배열을 반환한다")
+	void getTopProductsWithoutOrders() throws Exception {
+		givenTopProducts(START_DATE, END_DATE);
+
+		mockMvc.perform(topRequest(START_DATE.toString(), END_DATE.toString()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.message").value(nullValue()))
+			.andExpect(jsonPath("$.content").isArray())
+			.andExpect(jsonPath("$.content.length()").value(0));
+
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("Integer 범위를 초과하는 판매 수량도 정확히 반환한다")
+	void getTopProductsWithLargeQuantity() throws Exception {
+		givenTopProducts(START_DATE, START_DATE,
+			topProjection(1, "Columbia", 3000000001L));
+
+		mockMvc.perform(topRequest(START_DATE.toString(), START_DATE.toString()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[0].totalQuantity").value(3000000001L));
+
+		then(adminTopProductRepository).should().findTopProducts(
+			START_DATE.atStartOfDay(), START_DATE.plusDays(1).atStartOfDay(),
+			PageRequest.of(0, 3));
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 날짜를 모두 생략하면 40001을 반환한다")
+	void rejectTopProductsMissingDates() throws Exception {
+		assertTopBadRequest(get(TOP_URL), 40001);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"startDate", "endDate"})
+	@DisplayName("인기 원두 조회 필수 날짜를 생략하면 40001을 반환한다")
+	void rejectTopProductsMissingDate(String missingParameter) throws Exception {
+		String otherParameter = "startDate".equals(missingParameter) ? "endDate" : "startDate";
+
+		assertTopBadRequest(
+			get(TOP_URL).param(otherParameter, START_DATE.toString()), 40001);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"",
+		"2026/11/29",
+		"2026-2-01",
+		"2026-02-30",
+		"2026-11-29T00:00:00",
+		"2026-11-29+09:00",
+		"+10000-01-01",
+		" 2026-11-29 "
+	})
+	@DisplayName("인기 원두 조회 날짜 형식 오류는 40001을 반환한다")
+	void rejectTopProductsInvalidDate(String invalidDate) throws Exception {
+		assertTopBadRequest(
+			topRequest(invalidDate, END_DATE.toString()), 40001);
+
+		assertTopBadRequest(
+			topRequest(START_DATE.toString(), invalidDate), 40001);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 시작일이 종료일보다 늦으면 40005를 반환한다")
+	void rejectTopProductsReversedRange() throws Exception {
+		assertTopBadRequest(
+			topRequest(END_DATE.toString(), START_DATE.toString()), 40005);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 기간이 366일을 초과하면 40005를 반환한다")
+	void rejectTopProductsTooLongRange() throws Exception {
+		assertTopBadRequest(
+			topRequest("2024-01-01", "2025-01-01"), 40005);
+	}
+
+	@Test
+	@DisplayName("인기 원두 조회 기간이 정확히 366일이면 허용한다")
+	void allowTopProductsMaximumRange() throws Exception {
+		LocalDate startDate = LocalDate.of(2024, 1, 1);
+		LocalDate endDate = LocalDate.of(2024, 12, 31);
+
+		givenTopProducts(startDate, endDate);
+
+		mockMvc.perform(topRequest(startDate.toString(), endDate.toString()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").isArray())
+			.andExpect(jsonPath("$.content.length()").value(0));
+
+		then(adminTopProductRepository).should().findTopProducts(
+			startDate.atStartOfDay(), endDate.plusDays(1).atStartOfDay(),
+			PageRequest.of(0, 3));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"http://localhost:3000", "http://localhost:5173"})
+	@DisplayName("인기 원두 API의 허용된 CORS 사전 요청은 성공한다")
+	void topProductsCorsAllowedOrigin(String origin) throws Exception {
+		mockMvc.perform(options(TOP_URL)
+				.header(HttpHeaders.ORIGIN, origin)
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
+			.andExpect(header().string(
+				HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, containsString("GET")));
+
+		then(adminTopProductRepository).shouldHaveNoInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("인기 원두 API의 허용되지 않은 CORS 사전 요청은 거부한다")
+	void topProductsCorsDisallowedOrigin() throws Exception {
+		mockMvc.perform(options(TOP_URL)
+				.header(HttpHeaders.ORIGIN, "https://evil.example.com")
+				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+			.andExpect(status().isForbidden())
+			.andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+
+		then(adminTopProductRepository).shouldHaveNoInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("Swagger에 인기 원두 API와 필수 날짜 및 오류 응답이 등록된다")
+	void getTopProductsOpenApiDocumentation() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath(OPEN_API_OPERATION).exists())
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION).exists())
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".tags").value(contains("관리자 통계")))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".parameters[*].name")
+				.value(containsInAnyOrder("startDate", "endDate")))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".parameters[?(@.name == 'startDate')].required")
+				.value(contains(true)))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".parameters[?(@.name == 'endDate')].required")
+				.value(contains(true)))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".parameters[?(@.name == 'startDate')].schema.format")
+				.value(contains("date")))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".parameters[?(@.name == 'endDate')].schema.format")
+				.value(contains("date")))
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".responses['200']").exists())
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".responses['400']").exists())
+			.andExpect(jsonPath(TOP_OPEN_API_OPERATION + ".responses['200'].content['application/json'].schema")
+				.exists());
+
+		then(adminTopProductRepository).shouldHaveNoInteractions();
+		then(adminStatisticsRepository).shouldHaveNoInteractions();
+	}
+
+	private MockHttpServletRequestBuilder topRequest(String startDate, String endDate) {
+		return get(TOP_URL)
+			.param("startDate", startDate)
+			.param("endDate", endDate);
+	}
+
+	private void assertTopBadRequest(MockHttpServletRequestBuilder request, int code) throws Exception {
+		assertBadRequest(request, code);
+
+		then(adminTopProductRepository).shouldHaveNoInteractions();
+	}
+
+	private void givenTopProducts(LocalDate startDate, LocalDate endDate, TopProductProjection... projections) {
+		given(adminTopProductRepository.findTopProducts(
+			startDate.atStartOfDay(), endDate.plusDays(1).atStartOfDay(),
+			PageRequest.of(0, 3)))
+			.willReturn(List.of(projections));
+	}
+
+	private TopProductProjection topProjection(int productId, String productName, long totalQuantity) {
+		TopProductProjection projection = mock(TopProductProjection.class);
+
+		given(projection.getProductId()).willReturn(productId);
+		given(projection.getProductName()).willReturn(productName);
+		given(projection.getTotalQuantity()).willReturn(totalQuantity);
+
+		return projection;
 	}
 
 	private MockHttpServletRequestBuilder salesRequest(String startDate, String endDate) {
