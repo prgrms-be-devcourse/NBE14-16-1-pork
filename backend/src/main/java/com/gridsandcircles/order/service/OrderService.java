@@ -17,7 +17,9 @@ import com.gridsandcircles.order.dto.OrderResponse;
 import com.gridsandcircles.order.dto.OrderUpdateRequest;
 import com.gridsandcircles.order.entity.Order;
 import com.gridsandcircles.order.entity.OrderLine;
+import com.gridsandcircles.order.event.OrderCanceledEvent;
 import com.gridsandcircles.order.event.OrderCreatedEvent;
+import com.gridsandcircles.order.event.OrderUpdatedEvent;
 import com.gridsandcircles.order.repository.OrderRepository;
 import com.gridsandcircles.product.entity.Product;
 import com.gridsandcircles.product.repository.ProductRepository;
@@ -48,8 +50,11 @@ public class OrderService {
 
 	OrderResponse update(Integer orderId, OrderUpdateRequest request, LocalDateTime now) {
 		Order order = findOrderForChange(orderId);
+		int previousTotalPrice = order.getTotalPrice();
 		order.update(request.address(), request.postcode(), toOrderLines(request.items()), now);
 		orderRepository.flush();
+		eventPublisher.publishEvent(
+			new OrderUpdatedEvent(order.getId(), order.getEmail(), previousTotalPrice, order.getTotalPrice()));
 		return OrderResponse.from(order);
 	}
 
@@ -58,7 +63,9 @@ public class OrderService {
 	}
 
 	void cancel(Integer orderId, LocalDateTime now) {
-		findOrderForChange(orderId).cancel(now);
+		Order order = findOrderForChange(orderId);
+		order.cancel(now);
+		eventPublisher.publishEvent(OrderCanceledEvent.from(order));
 	}
 
 	@Transactional(readOnly = true)

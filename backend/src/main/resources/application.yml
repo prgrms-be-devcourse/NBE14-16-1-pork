@@ -43,6 +43,9 @@ server:
 cors:
   allowed-origins: http://localhost:3000,http://localhost:5173
 
+discord:
+  webhook-url: ${DISCORD_WEBHOOK_URL:}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
