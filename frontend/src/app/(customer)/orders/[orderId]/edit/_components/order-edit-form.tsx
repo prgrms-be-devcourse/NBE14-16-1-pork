@@ -1,37 +1,55 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { XIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useCart } from '@/lib/cart';
-import { formatPrice } from '@/lib/format';
 import type { Order } from '@/lib/orders';
+import type { Product } from '@/lib/products';
 
-import { OrderField } from '../../../../_components/order-form';
-import { QuantityStepper } from '../../../../_components/quantity-stepper';
+import { OrderField } from '../../../../_components/order-field';
+import { OrderItems } from '../../../../_components/order-items';
+import {
+	OrderPanel,
+	OrderPanelSection,
+	OrderTotal,
+	ShippingNotice,
+} from '../../../../_components/order-panel';
 import { updateOrderAction } from '../../../actions';
 
-export function OrderEditForm({ order }: { order: Order }) {
+export function OrderEditForm({ order, products }: { order: Order; products: Product[] }) {
 	const router = useRouter();
-	const { items, changeQuantity, removeItem } = useCart();
+	// 이전 화면이 숨겨진 채 남아 있어도 버튼이 이 폼을 제출하도록 id를 고유하게 만든다
+	const formId = useId();
+	const { items } = useCart();
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [isPending, startTransition] = useTransition();
 	const historyPath = `/orders?${new URLSearchParams({ email: order.email })}`;
 
+	// 수량을 줄이거나 그대로 둔 상품은 주문 당시 가격, 늘리거나 새로 담은 상품은 현재 가격으로 계산한다
 	const orderedItems = new Map(order.items.map((item) => [item.productId, item]));
-	const totalPrice = items.reduce((sum, { productId, price, quantity }) => {
+	function linePrice(productId: number, quantity: number, currentPrice: number) {
 		const ordered = orderedItems.get(productId);
-		const unitPrice = ordered && quantity <= ordered.quantity ? ordered.unitPrice : price;
-		return sum + unitPrice * quantity;
-	}, 0);
+		const unitPrice = ordered && quantity <= ordered.quantity ? ordered.unitPrice : currentPrice;
+		return unitPrice * quantity;
+	}
+	const count = items.reduce((sum, { quantity }) => sum + quantity, 0);
+	const totalPrice = items.reduce(
+		(sum, { productId, price, quantity }) => sum + linePrice(productId, quantity, price),
+		0
+	);
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setErrorMessage(null);
-		const formData = new FormData(event.currentTarget);
+		const form = event.currentTarget;
+		if (!form.checkValidity()) {
+			form.querySelector<HTMLInputElement>(':invalid')?.focus();
+			return;
+		}
+		const formData = new FormData(form);
 		startTransition(async () => {
 			const result = await updateOrderAction(order.orderId, {
 				address: String(formData.get('address')),
@@ -47,87 +65,69 @@ export function OrderEditForm({ order }: { order: Order }) {
 	}
 
 	return (
-		<aside
-			aria-labelledby='order-edit-form-title'
-			className='flex flex-col gap-md rounded-lg border border-border-default bg-bg-surface p-xl'>
-			<h2 id='order-edit-form-title' className='text-heading-h3'>
-				수정서
-			</h2>
-			{items.length === 0 ? (
-				<p className='text-body-small text-text-secondary'>주문할 상품을 [추가]해 주세요.</p>
-			) : (
-				<ul className='flex flex-col gap-xs'>
-					{items.map(({ productId, name, quantity }) => (
-						<li key={productId} className='flex flex-col gap-2xs'>
-							<span className='flex items-center justify-between gap-xs'>
-								<span className='min-w-0 truncate text-body-medium'>{name}</span>
-								<Button
-									type='button'
-									variant='ghost'
-									size='icon-sm'
-									aria-label={`${name} 수정서에서 빼기`}
-									onClick={() => removeItem(productId)}>
-									<XIcon />
-								</Button>
-							</span>
-							<div>
-								<QuantityStepper
-									value={quantity}
-									onChange={(value) => changeQuantity(productId, value)}
-									label={name}
-								/>
-							</div>
-						</li>
-					))}
-				</ul>
-			)}
-			<hr className='border-divider' />
-			<form onSubmit={handleSubmit} className='flex flex-col gap-md'>
-				<dl className='flex flex-col gap-1.5'>
-					<dt className='text-body-medium'>이메일 (변경 불가)</dt>
-					<dd className='break-all text-body-medium text-text-secondary'>{order.email}</dd>
-				</dl>
-				<OrderField
-					name='address'
-					label='주소'
-					autoComplete='street-address'
-					placeholder='배송 받을 주소'
-					maxLength={255}
-					defaultValue={order.address}
-				/>
-				<OrderField
-					name='postcode'
-					label='우편번호'
-					autoComplete='postal-code'
-					inputMode='numeric'
-					pattern='\d{5}'
-					title='우편번호 5자리 숫자를 입력해 주세요.'
-					placeholder='5자리'
-					maxLength={30}
-					defaultValue={order.postcode}
-				/>
-				<p className='rounded-md bg-bg-muted p-sm text-body-small leading-[1.6] text-text-subtle'>
-					수량을 줄이거나 그대로 둔 상품은 주문 당시 가격을 유지하고, 수량을 늘리거나 새로 담은
-					상품은 현재 가격으로 계산됩니다.
-				</p>
-				<p aria-live='polite' aria-atomic='true' className='flex items-center justify-between'>
-					<span className='text-body-large'>예상 금액</span>
-					<span className='text-heading-h2 tabular-nums'>{formatPrice(totalPrice)}</span>
-				</p>
-				{errorMessage && (
-					<p role='alert' className='text-body-small text-text-danger'>
-						{errorMessage}
-					</p>
-				)}
-				<div className='grid grid-cols-2 gap-sm'>
-					<Button asChild variant='outline' size='lg'>
-						<Link href={historyPath}>돌아가기</Link>
-					</Button>
-					<Button type='submit' size='lg' disabled={items.length === 0 || isPending}>
-						{isPending ? '저장하는 중…' : '수정 저장'}
-					</Button>
-				</div>
-			</form>
-		</aside>
+		<OrderPanel
+			title='주문 수정'
+			count={count}
+			totalPrice={totalPrice}
+			openLabel='수정하기'
+			footer={
+				<>
+					<ShippingNotice>
+						수량을 줄이거나 그대로 둔 원두는 주문할 때 가격 그대로, 수량을 늘리거나 새로 담은 원두는
+						지금 가격으로 계산돼요.
+					</ShippingNotice>
+					<OrderTotal count={count} totalPrice={totalPrice} label='예상 금액' />
+					{errorMessage && (
+						<p role='alert' className='text-body-small text-text-danger'>
+							{errorMessage}
+						</p>
+					)}
+					<div className='grid grid-cols-2 gap-sm'>
+						<Button asChild variant='outline' size='lg' className='rounded-full'>
+							<Link href={historyPath}>돌아가기</Link>
+						</Button>
+						<Button
+							type='submit'
+							form={formId}
+							size='lg'
+							className='rounded-full'
+							disabled={count === 0 || isPending}>
+							{isPending ? '저장하는 중…' : '수정 저장'}
+						</Button>
+					</div>
+				</>
+			}
+			items={<OrderItems products={products} linePrice={linePrice} />}>
+			<OrderPanelSection>
+				<form id={formId} onSubmit={handleSubmit} noValidate className='flex flex-col gap-md'>
+					<div className='flex flex-col gap-1.5'>
+						<p className='text-body-medium-strong'>이메일</p>
+						<p className='break-all text-body-medium text-text-secondary'>
+							{order.email} <span className='text-caption'>(변경할 수 없어요)</span>
+						</p>
+					</div>
+					<OrderField
+						name='address'
+						label='주소'
+						autoComplete='street-address'
+						placeholder='도로명 주소'
+						maxLength={255}
+						defaultValue={order.address}
+						invalidMessage='받으실 주소를 적어 주세요'
+					/>
+					<OrderField
+						name='postcode'
+						label='우편번호'
+						autoComplete='postal-code'
+						inputMode='numeric'
+						pattern='\d{5}'
+						placeholder='숫자 5자리'
+						maxLength={5}
+						defaultValue={order.postcode}
+						invalidMessage='우편번호는 숫자 5자리예요'
+					/>
+				</form>
+			</OrderPanelSection>
+		</OrderPanel>
 	);
 }
