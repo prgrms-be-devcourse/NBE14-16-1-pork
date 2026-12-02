@@ -13,9 +13,17 @@ type QuantityStepperProps = {
 	label: string;
 	// 주문 패널은 0개(담지 않음)부터 시작한다
 	min?: number;
+	// 판매가 끝난 원두는 처음 주문한 수량까지만 담을 수 있다
+	max?: number;
 };
 
-export function QuantityStepper({ value, onChange, label, min = 1 }: QuantityStepperProps) {
+export function QuantityStepper({
+	value,
+	onChange,
+	label,
+	min = 1,
+	max = MAX_QUANTITY,
+}: QuantityStepperProps) {
 	return (
 		<div
 			role='group'
@@ -40,7 +48,7 @@ export function QuantityStepper({ value, onChange, label, min = 1 }: QuantitySte
 				size='icon-sm'
 				className='h-8 w-(--size-control-sm) rounded-full'
 				aria-label={`${label} 하나 더하기`}
-				disabled={value >= MAX_QUANTITY}
+				disabled={value >= max}
 				onClick={() => onChange(value + 1)}>
 				<PlusIcon />
 			</Button>

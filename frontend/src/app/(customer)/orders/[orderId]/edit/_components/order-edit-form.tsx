@@ -19,7 +19,14 @@ import {
 } from '../../../../_components/order-panel';
 import { updateOrderAction } from '../../../actions';
 
-export function OrderEditForm({ order, products }: { order: Order; products: Product[] }) {
+type OrderEditFormProps = {
+	order: Order;
+	products: Product[];
+	// 판매가 끝난 원두: 상품 번호 → 처음 주문한 수량
+	discontinued: Map<number, number>;
+};
+
+export function OrderEditForm({ order, products, discontinued }: OrderEditFormProps) {
 	const router = useRouter();
 	// 이전 화면이 숨겨진 채 남아 있어도 버튼이 이 폼을 제출하도록 id를 고유하게 만든다
 	const formId = useId();
@@ -97,7 +104,7 @@ export function OrderEditForm({ order, products }: { order: Order; products: Pro
 					</div>
 				</>
 			}
-			items={<OrderItems products={products} linePrice={linePrice} />}>
+			items={<OrderItems products={products} linePrice={linePrice} discontinued={discontinued} />}>
 			<OrderPanelSection>
 				<form id={formId} onSubmit={handleSubmit} noValidate className='flex flex-col gap-md'>
 					<div className='flex flex-col gap-1.5'>

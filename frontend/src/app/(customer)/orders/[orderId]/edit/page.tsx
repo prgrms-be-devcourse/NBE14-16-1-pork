@@ -46,18 +46,21 @@ async function OrderEdit({ orderId }: { orderId: number }) {
 		price: currentPrices.get(productId) ?? unitPrice,
 		quantity,
 	}));
-	// 주문한 뒤 판매가 끝난 원두도 수량을 줄이거나 뺄 수 있게 주문 패널에 함께 보여준다
+	// 주문한 뒤 판매가 끝난 원두도 수량을 줄이거나 뺄 수 있게 주문 패널에 함께 보여준다.
+	// 늘릴 수는 없으므로(백엔드도 거절) 처음 주문한 수량을 상한으로 둔다
+	const discontinuedItems = order.items.filter(({ productId }) => !currentPrices.has(productId));
+	const discontinued = new Map(
+		discontinuedItems.map(({ productId, quantity }) => [productId, quantity])
+	);
 	const panelProducts = [
 		...products,
-		...order.items
-			.filter(({ productId }) => !currentPrices.has(productId))
-			.map(({ productId, productName, unitPrice }) => ({
-				productId,
-				name: productName,
-				price: unitPrice,
-				description: null,
-				imageUrl: null,
-			})),
+		...discontinuedItems.map(({ productId, productName, unitPrice }) => ({
+			productId,
+			name: productName,
+			price: unitPrice,
+			description: null,
+			imageUrl: null,
+		})),
 	];
 
 	return (
@@ -65,7 +68,7 @@ async function OrderEdit({ orderId }: { orderId: number }) {
 			<EditLayout
 				title={`주문 #${order.orderId} 수정`}
 				list={<ProductList products={products} />}
-				panel={<OrderEditForm order={order} products={panelProducts} />}
+				panel={<OrderEditForm order={order} products={panelProducts} discontinued={discontinued} />}
 			/>
 		</CartProvider>
 	);
