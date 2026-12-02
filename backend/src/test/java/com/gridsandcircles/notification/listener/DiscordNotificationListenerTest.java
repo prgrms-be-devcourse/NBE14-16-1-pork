@@ -151,21 +151,28 @@ class DiscordNotificationListenerTest {
 		assertThat(DiscordNotificationListener.message(new OrderCreatedEvent(7, "customer@example.com", 34000,
 			LocalDateTime.of(2026, 12, 2, 8, 58, 41))))
 			.isEqualTo(new DiscordMessage("새 주문 #7", """
-				**이메일** cu***@example.com
+				**이메일** cu\\*\\*\\*@example.com
 				**총액** 34,000원
 				**주문 시각** 2026-12-02 08:58""", 0x2ECC71));
 		assertThat(DiscordNotificationListener.message(new OrderUpdatedEvent(7, "customer@example.com", 34000, 41000)))
 			.isEqualTo(new DiscordMessage("주문 수정 #7", """
-				**이메일** cu***@example.com
+				**이메일** cu\\*\\*\\*@example.com
 				**총액** 34,000원 → 41,000원""", 0x3498DB));
 		assertThat(DiscordNotificationListener.message(new OrderCanceledEvent(7, "customer@example.com", 34000)))
 			.isEqualTo(new DiscordMessage("주문 취소 #7", """
-				**이메일** cu***@example.com
+				**이메일** cu\\*\\*\\*@example.com
 				**취소 금액** 34,000원""", 0xE74C3C));
 		assertThat(DiscordNotificationListener.message(
 			new ShipmentsMergedEvent(LocalDate.of(2026, 12, 2), 12, 8, 412000)))
 			.isEqualTo(new DiscordMessage("배송 집계 2026-12-02 마감분", """
 				**주문** 12건 → **배송** 8건
 				**총 주문 금액** 412,000원""", 0x8D6E63));
+	}
+
+	@Test
+	@DisplayName("이메일의 마크다운 기호를 이스케이프해 Discord 굵은 글씨가 깨지지 않게 한다")
+	void escapesMarkdownInEmail() {
+		assertThat(DiscordNotificationListener.message(new OrderCanceledEvent(7, "a_b@example.com", 34000)).description())
+			.startsWith("**이메일** a\\_\\*\\*\\*@example.com\n");
 	}
 }
