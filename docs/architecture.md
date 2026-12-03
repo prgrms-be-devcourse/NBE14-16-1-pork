@@ -4,6 +4,17 @@
 
 > 기준: 2026-12-02, [main 스냅샷 `a280ceb`](https://github.com/prgrms-be-devcourse/NBE14-16-1-pork/commit/a280ceb403fe086a6c95763ddf5ac52a6804b3dc). 코드와 설정 기준이며 배포 상태와는 구분합니다.
 
+## 배포 구성
+
+<img src="images/architecture.png" alt="Grids & Circles 시스템 아키텍처">
+
+- 도메인 DNS는 Cloudflare에서 관리하고, 웹은 Vercel에, API 서버와 MySQL은 Railway에 배포합니다.
+- 백엔드 REST API는 Next.js 서버(Server Component, Server Action)에서 호출합니다.
+- 관리자 실시간 알림은 관리자 브라우저가 API 서버에 SSE로 직접 연결해 받습니다.
+- GitHub 저장소와 연동된 Vercel과 Railway가 자동 배포하고, GitHub Actions는 CI와 Jira 이슈 상태 동기화를 담당합니다.
+
+## 애플리케이션 구조
+
 ```mermaid
 flowchart LR
     C["고객"] --> FE["Next.js / React"]
